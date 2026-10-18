@@ -11,6 +11,8 @@ from app.models.schemas import Product
 router = APIRouter()
 repository = SQLiteRepository()
 
+from fastapi import HTTPException
+
 
 @router.get("/history/conversations")
 async def get_conversation_history(
@@ -29,21 +31,44 @@ async def get_conversation_history(
     Returns:
         List of conversation dictionaries
     """
+    print(f"📋 [History] Getting conversations - session_id: {session_id}, limit: {limit}")
+    
     if session_id:
-        return repository.get_conversation_history(session_id, limit)
+        conversations = repository.get_conversation_history(session_id, limit)
+        print(f"✅ [History] Found {len(conversations)} conversations for session {session_id}")
+        return conversations
     else:
         # Get all conversations (we'll group them in frontend)
         # Get more to have enough for grouping
         all_conversations = []
-        with get_db() as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-                SELECT * FROM conversations
-                ORDER BY timestamp DESC
-                LIMIT ?
-            """, (limit * 2,))  # Get more to have enough after grouping
-            rows = cursor.fetchall()
-            all_conversations = [{key: row[key] for key in row.keys()} for row in rows]
+        try:
+            print(f"🔍 [History] Querying database for all conversations...")
+            # Use timeout to prevent blocking
+            conn = None
+            try:
+                from app.core.database import get_db_connection
+                conn = get_db_connection()
+                cursor = conn.cursor()
+                cursor.execute("""
+                    SELECT * FROM conversations
+                    ORDER BY timestamp DESC
+                    LIMIT ?
+                """, (limit * 2,))  # Get more to have enough after grouping
+                rows = cursor.fetchall()
+                print(f"✅ [History] Database returned {len(rows)} rows")
+                all_conversations = [{key: row[key] for key in row.keys()} for row in rows]
+                conn.commit()
+                print(f"✅ [History] Returning {len(all_conversations)} conversations")
+            finally:
+                if conn:
+                    conn.close()
+        except Exception as e:
+            import traceback
+            print(f"❌ [History] Error querying database: {str(e)}")
+            print(f"❌ [History] Full traceback:")
+            print(traceback.format_exc())
+            # Return empty list instead of raising to prevent blocking
+            return []
         return all_conversations
 
 
@@ -125,3 +150,51 @@ async def get_conversation_products(
                     continue
         
         return products
+
+
+@router.delete("/history/conversation/{session_id}")
+async def delete_conversation(session_id: str):
+    """
+    Delete a conversation session and all its messages.
+    
+    Args:
+        session_id: Session ID to delete
+        
+    Returns:
+        Success message
+    """
+    try:
+        deleted = repository.delete_conversation(session_id)
+        if not deleted:
+            # Return success anyway if no conversations found (might have been already deleted)
+            return {"message": "Conversation deleted successfully", "session_id": session_id}
+        return {"message": "Conversation deleted successfully", "session_id": session_id}
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Error deleting conversation {session_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Error deleting conversation: {str(e)}")
+
+
+@router.patch("/history/conversation/{session_id}/title")
+async def update_conversation_title(
+    session_id: str,
+    title: str = Query(..., description="New custom title for the conversation")
+):
+    """
+    Update the custom title for a conversation session.
+    
+    Args:
+        session_id: Session ID to update
+        title: New custom title
+        
+    Returns:
+        Success message
+    """
+    try:
+        updated = repository.update_conversation_title(session_id, title)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        return {"message": "Title updated successfully", "session_id": session_id, "title": title}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error updating title: {str(e)}")

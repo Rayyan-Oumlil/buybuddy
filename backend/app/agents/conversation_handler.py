@@ -166,14 +166,23 @@ Follow these steps:
 Remember: "how are you" ≠ "what do you do". Understand the exact question being asked!"""
 
         try:
+            print(f"🤖 [ConversationHandler] Calling LLM for message: '{user_message[:50]}'")
+            print(f"🤖 [ConversationHandler] LLM provider: {type(self.llm).__name__}")
             result = self.llm.generate_json(prompt, system_prompt=self.system_prompt)
+            print(f"✅ [ConversationHandler] LLM returned: {result}")
             
             return {
                 "is_conversational": result.get("is_conversational", False),
                 "response": result.get("response")
             }
         except Exception as e:
+            import traceback
+            print(f"❌ [ConversationHandler] LLM call failed: {str(e)}")
+            print(f"❌ [ConversationHandler] Exception type: {type(e).__name__}")
+            print(f"❌ [ConversationHandler] Full traceback:")
+            print(traceback.format_exc())
             # Fallback: if LLM fails, assume it's a product search
+            print(f"⚠️ [ConversationHandler] Falling back to product search assumption")
             return {
                 "is_conversational": False,
                 "response": None

@@ -23,15 +23,22 @@ def understand_query_node(state: ShoppingState) -> Dict[str, Any]:
     Returns:
         Updated state with structured_query
     """
+    user_message = state.get("user_message", "")
+    print(f"🔍 [Node: understand_query] Processing message: '{user_message[:100]}'")
+    
     try:
         understanding_agent = QueryUnderstandingAgent()
-        structured_data = understanding_agent.understand(state["user_message"])
+        print(f"🔍 [Node: understand_query] Calling agent.understand()...")
+        structured_data = understanding_agent.understand(user_message)
+        print(f"✅ [Node: understand_query] Agent returned: {structured_data}")
         
         # Ensure all required fields exist with defaults (including new fields)
         structured_data.setdefault("condition", None)
         structured_data.setdefault("style", None)
         
+        print(f"🔍 [Node: understand_query] Creating StructuredQuery object...")
         structured_query = StructuredQuery(**structured_data)
+        print(f"✅ [Node: understand_query] StructuredQuery created successfully")
         
         return {
             "structured_query": structured_query,
@@ -40,7 +47,9 @@ def understand_query_node(state: ShoppingState) -> Dict[str, Any]:
     except Exception as e:
         # Log the error for debugging
         import traceback
-        print(f"Error in understand_query_node: {str(e)}")
+        print(f"❌ [Node: understand_query] ERROR: {str(e)}")
+        print(f"❌ [Node: understand_query] Exception type: {type(e).__name__}")
+        print(f"❌ [Node: understand_query] Full traceback:")
         print(traceback.format_exc())
         
         return {
@@ -60,7 +69,22 @@ def check_conversation_node(state: ShoppingState) -> Dict[str, Any]:
     Returns:
         Updated state with is_conversational flag and response
     """
-    message = state.get("user_message", "").lower().strip()
+    user_message = state.get("user_message", "")
+    print(f"🔍 [Node: check_conversation] Checking message: '{user_message[:100]}'")
+    message = user_message.lower().strip()
+    
+    # Fast detection: Check for negative feedback first (these are NOT conversational)
+    negative_feedback_patterns = [
+        "je n'aime pas", "je n'aime pas ça", "pas ça", "pas intéressé", "pas intéressée",
+        "je n'aime rien", "aucun ne me plaît", "aucune ne me plaît", "pas convaincu", "pas convaincue",
+        "show me more", "montre moi autre chose", "autre chose", "différent", "autre"
+    ]
+    
+    if any(pattern in message for pattern in negative_feedback_patterns):
+        return {
+            "is_conversational": False,
+            "conversational_response": None
+        }
     
     # Fast detection: if message contains obvious product keywords, skip LLM call
     # Include both French and English keywords to ensure language-independent detection
@@ -93,15 +117,23 @@ def check_conversation_node(state: ShoppingState) -> Dict[str, Any]:
     
     # For ambiguous cases (short messages, greetings, questions), use LLM
     try:
+        print(f"🤖 [Node: check_conversation] Calling ConversationHandlerAgent for ambiguous message")
         conversation_handler = ConversationHandlerAgent()
-        analysis = conversation_handler.analyze_message(message)
+        analysis = conversation_handler.analyze_message(user_message)  # Use original message, not lowercased
+        print(f"✅ [Node: check_conversation] Analysis result: {analysis}")
         
         return {
             "is_conversational": analysis.get("is_conversational", False),
             "conversational_response": analysis.get("response")
         }
     except Exception as e:
+        import traceback
+        print(f"❌ [Node: check_conversation] Error in LLM call: {str(e)}")
+        print(f"❌ [Node: check_conversation] Exception type: {type(e).__name__}")
+        print(f"❌ [Node: check_conversation] Full traceback:")
+        print(traceback.format_exc())
         # If LLM fails, assume it's a product search
+        print(f"⚠️ [Node: check_conversation] Falling back to product search assumption")
         return {
             "is_conversational": False,
             "conversational_response": None
@@ -161,31 +193,49 @@ def research_products_node(state: ShoppingState) -> Dict[str, Any]:
     Returns:
         Updated state with products
     """
+    print(f"🔍 [Node: research_products] Starting product research...")
+    
     # Check if we have a structured query
-    if not state.get("structured_query"):
+    structured_query = state.get("structured_query")
+    if not structured_query:
+        print(f"❌ [Node: research_products] No structured_query in state")
+        # If negative feedback but no query, try to understand from previous products
+        if state.get("is_negative_feedback"):
+            return {
+                "products": [],
+                "error": "Cannot search for new products without a previous query. Please rephrase your search."
+            }
         return {
             "products": [],
             "error": "No structured query available"
         }
     
+    print(f"✅ [Node: research_products] Structured query found: {structured_query.query_text if hasattr(structured_query, 'query_text') else 'N/A'}")
+    
     try:
         researcher_agent = ProductResearcherAgent()
         excluded_links = state.get("excluded_product_links", [])
+        print(f"🔍 [Node: research_products] Excluded links: {len(excluded_links)}")
         
         # Search for more products if negative feedback (get more to exclude previous ones)
         num_results = 20 if state.get("is_negative_feedback") else 10
+        print(f"🔍 [Node: research_products] Searching for {num_results} products...")
         
         products = researcher_agent.search(
-            state["structured_query"],
+            structured_query,
             num_results=num_results
         )
+        print(f"✅ [Node: research_products] Found {len(products)} products")
         
         # Exclude products already shown
         if excluded_links:
+            before_count = len(products)
             products = [p for p in products if p.link not in excluded_links]
+            print(f"🔍 [Node: research_products] After excluding: {len(products)}/{before_count} products remaining")
         
         # Limit to 10 results
         products = products[:10]
+        print(f"✅ [Node: research_products] Final product count: {len(products)}")
         
         # Update excluded links with new products shown
         new_excluded_links = excluded_links + [p.link for p in products]
@@ -196,6 +246,13 @@ def research_products_node(state: ShoppingState) -> Dict[str, Any]:
             "error": None
         }
     except Exception as e:
+        # Log the error for debugging
+        import traceback
+        print(f"❌ [Node: research_products] ERROR: {str(e)}")
+        print(f"❌ [Node: research_products] Exception type: {type(e).__name__}")
+        print(f"❌ [Node: research_products] Full traceback:")
+        print(traceback.format_exc())
+        
         return {
             "products": [],
             "error": f"Error researching products: {str(e)}"

@@ -14,42 +14,39 @@ export const ProductCard = ({
   const formattedPrice = isNaN(priceValue) ? "N/A" : `${priceValue.toFixed(2)}€`
 
   return (
-    <div className="group bg-product-card rounded-xl shadow-card hover:shadow-hover transition-all duration-300 overflow-hidden hover:bg-product-card-hover border border-border">
-      <div className="aspect-square bg-muted relative overflow-hidden">
-        {image ? (
+    <div className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-200 overflow-hidden border border-gray-200">
+      {image && (
+        <div className="aspect-square bg-gray-100 relative overflow-hidden">
           <img
             src={image}
             alt={name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover"
             onError={(e) => {
               e.target.style.display = "none"
             }}
           />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <ShoppingCart className="w-16 h-16 text-muted-foreground/30" />
-          </div>
-        )}
-        <div className="absolute top-2 right-2 px-2 py-1 bg-background/90 backdrop-blur-sm rounded-md text-xs font-medium dark:text-white dark:bg-[#2a2a2a]/90">
-          {platform}
         </div>
-      </div>
-      <div className="p-4 space-y-3">
-        <h3 className="font-semibold text-sm line-clamp-2 leading-snug dark:text-white">{name}</h3>
+      )}
+      <div className="p-4 space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-semibold text-sm text-black line-clamp-2 flex-1">{name}</h3>
+          <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded whitespace-nowrap">{platform}</span>
+        </div>
         {description && (
-          <p className="text-xs text-muted-foreground dark:text-gray-300 line-clamp-2">{description}</p>
+          <p className="text-xs text-gray-600 line-clamp-2">{description}</p>
         )}
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-2xl font-bold bg-gradient-primary bg-clip-text text-transparent">
+        <div className="flex items-center justify-between gap-2 pt-2">
+          <div className="text-xl font-bold text-black">
             {formattedPrice}
           </div>
           <Button
             size="sm"
             asChild
-            className="group-hover:scale-105 transition-transform duration-200"
+            variant="outline"
+            className="text-xs"
           >
             <a href={link} target="_blank" rel="noopener noreferrer">
-              Voir
+              View
               <ExternalLink className="w-3 h-3 ml-1" />
             </a>
           </Button>

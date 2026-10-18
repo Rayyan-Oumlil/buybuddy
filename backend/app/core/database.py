@@ -54,10 +54,18 @@ def init_database():
                 user_message TEXT NOT NULL,
                 assistant_response TEXT,
                 structured_query TEXT,  -- JSON string
+                custom_title TEXT,  -- Custom title for the conversation
                 timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        
+        # Add custom_title column if it doesn't exist (migration)
+        try:
+            cursor.execute("ALTER TABLE conversations ADD COLUMN custom_title TEXT")
+        except sqlite3.OperationalError:
+            # Column already exists
+            pass
         
         # Table: products (cache)
         cursor.execute("""
@@ -100,6 +108,10 @@ def init_database():
         print(f"Database initialized at: {DB_PATH}")
 
 
-# Initialize database on import
-init_database()
+# Initialize database on import (with error handling)
+try:
+    init_database()
+except Exception as e:
+    print(f"⚠️ [Database] Warning: Database initialization had an issue: {e}")
+    print(f"⚠️ [Database] The server will continue, but database operations may fail.")
 

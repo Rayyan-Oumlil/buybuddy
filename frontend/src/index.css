@@ -8,8 +8,8 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 0%;
+    --background: 220 30% 18%;
+    --foreground: 0 0% 100%;
 
     --card: 0 0% 100%;
     --card-foreground: 0 0% 0%;
@@ -23,8 +23,8 @@ All colors MUST be HSL.
     --secondary: 0 0% 95%;
     --secondary-foreground: 0 0% 0%;
 
-    --muted: 0 0% 95%;
-    --muted-foreground: 0 0% 46%;
+    --muted: 0 0% 100%;
+    --muted-foreground: 0 0% 0%;
 
     --accent: 0 0% 20%;
     --accent-foreground: 0 0% 100%;
@@ -38,18 +38,21 @@ All colors MUST be HSL.
 
     --radius: 0.75rem;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 0 0% 46%;
-    --sidebar-primary: 0 0% 0%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 95%;
-    --sidebar-accent-foreground: 0 0% 0%;
-    --sidebar-border: 0 0% 85%;
-    --sidebar-ring: 0 0% 0%;
+    /* Sidebar - Couleur de fond de la sidebar (HSL: teinte saturation% luminosité%)
+       Modifier cette valeur pour changer la couleur du background de la sidebar
+       Exemple: 0 0% 0% = noir, 0 0% 15% = gris foncé, 220 30% 18% = bleu foncé */
+    --sidebar-background: 0 0% 2%;
+    --sidebar-foreground: 0 0% 65%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 0 0% 0%;
+    --sidebar-accent: 0 0% 15%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 0 0% 20%;
+    --sidebar-ring: 0 0% 100%;
 
-    --chat-user: 0 0% 0%;
-    --chat-user-foreground: 0 0% 100%;
-    --chat-assistant: 0 0% 98%;
+    --chat-user: 0 0% 100%;
+    --chat-user-foreground: 0 0% 0%;
+    --chat-assistant: 0 0% 100%;
     --chat-assistant-foreground: 0 0% 0%;
 
     --product-card: 0 0% 100%;
@@ -66,35 +69,39 @@ All colors MUST be HSL.
   }
 
   .dark {
-    --background: 0 0% 9%;
+    /* Fond gris pour le chat */
+    --background: 0 0% 25%;
     --foreground: 0 0% 100%;
 
-    --card: 0 0% 9%;
-    --card-foreground: 0 0% 100%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
 
-    --popover: 0 0% 9%;
-    --popover-foreground: 0 0% 100%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 0%;
 
-    --primary: 0 0% 100%;
-    --primary-foreground: 0 0% 0%;
+    --primary: 0 0% 0%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 20%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 0 0% 95%;
+    --secondary-foreground: 0 0% 0%;
 
-    --muted: 0 0% 20%;
-    --muted-foreground: 0 0% 65%;
+    --muted: 0 0% 100%;
+    --muted-foreground: 0 0% 0%;
 
-    --accent: 0 0% 40%;
+    --accent: 0 0% 20%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 63% 31%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 0 0% 30%;
-    --input: 0 0% 20%;
-    --ring: 0 0% 100%;
+    --border: 0 0% 85%;
+    --input: 0 0% 85%;
+    --ring: 0 0% 0%;
 
-    --sidebar-background: 0 0% 7%;
+    /* Sidebar - Couleur de fond de la sidebar (HSL: teinte saturation% luminosité%)
+       Modifier cette valeur pour changer la couleur du background de la sidebar
+       Exemple: 0 0% 0% = noir, 0 0% 15% = gris foncé, 220 30% 18% = bleu foncé */
+    --sidebar-background: 0 0% 0%;
     --sidebar-foreground: 0 0% 65%;
     --sidebar-primary: 0 0% 100%;
     --sidebar-primary-foreground: 0 0% 0%;
@@ -105,14 +112,14 @@ All colors MUST be HSL.
 
     --chat-user: 0 0% 100%;
     --chat-user-foreground: 0 0% 0%;
-    --chat-assistant: 0 0% 15%;
-    --chat-assistant-foreground: 0 0% 100%;
+    --chat-assistant: 0 0% 100%;
+    --chat-assistant-foreground: 0 0% 0%;
 
-    --product-card: 0 0% 6%;
-    --product-card-hover: 0 0% 12%;
+    --product-card: 0 0% 100%;
+    --product-card-hover: 0 0% 98%;
 
-    --price-best: 0 0% 40%;
-    --price-best-bg: 0 0% 15%;
+    --price-best: 0 0% 20%;
+    --price-best-bg: 0 0% 95%;
 
     --gradient-primary: linear-gradient(135deg, hsl(0 0% 100%) 0%, hsl(0 0% 80%) 100%);
     --gradient-accent: linear-gradient(135deg, hsl(0 0% 40%) 0%, hsl(0 0% 60%) 100%);
@@ -127,7 +134,15 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
+  html, body {
+    @apply h-full w-full m-0 p-0;
+  }
+
   body {
     @apply bg-background text-foreground;
+  }
+
+  #root {
+    @apply h-full w-full;
   }
 }

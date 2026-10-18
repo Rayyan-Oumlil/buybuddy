@@ -16,38 +16,38 @@ export const PriceComparison = ({
   const maxPrice = typeof priceRange.max === "number" ? priceRange.max : parseFloat(String(priceRange.max).replace(/[€$,\s]/g, "").replace(",", ".")) || 0
 
   return (
-    <div className="bg-price-best-bg border border-price-best/20 rounded-xl p-4 space-y-3 animate-fade-in shadow-card dark:bg-[#3a3a3a] dark:border-[#4a4a4a] dark:text-white">
+    <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3 animate-fade-in shadow-md">
       <div className="flex items-center gap-2">
-        <div className="p-2 bg-price-best rounded-lg">
+        <div className="p-2 bg-gray-800 rounded-lg">
           <TrendingDown className="w-5 h-5 text-white" />
         </div>
         <div>
-          <h3 className="font-semibold text-sm text-price-best dark:text-white">Meilleure offre trouvée</h3>
-          <p className="text-xs text-muted-foreground dark:text-gray-300">{totalCompared || 0} produits comparés</p>
+          <h3 className="font-semibold text-sm text-black">Best offer found</h3>
+          <p className="text-xs text-gray-600">{totalCompared || 0} products compared</p>
         </div>
       </div>
 
-      <div className="bg-background/50 dark:bg-[#4a4a4a] rounded-lg p-3 space-y-2">
+      <div className="bg-gray-50 rounded-lg p-3 space-y-2">
         <div className="flex items-baseline justify-between">
-          <span className="text-sm font-medium dark:text-white">{bestDeal.name || "Produit"}</span>
-          <span className="text-xs text-muted-foreground dark:text-gray-300">{bestDeal.platform || ""}</span>
+          <span className="text-sm font-medium text-black line-clamp-2 flex-1">{bestDeal.name || "Product"}</span>
+          <span className="text-xs text-gray-500 ml-2">{bestDeal.platform || ""}</span>
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold text-price-best dark:text-white">{bestPrice.toFixed(2)}€</span>
+          <span className="text-2xl font-bold text-black">{bestPrice.toFixed(2)}€</span>
           {savings > 0 && (
-            <span className="text-sm text-price-best font-medium dark:text-white">
-              Économisez {savingsPercent}%
+            <span className="text-sm text-gray-600 font-medium">
+              Save {savingsPercent}%
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs">
-        <div className="flex items-center gap-1 text-muted-foreground dark:text-gray-300">
+      <div className="flex items-center justify-between text-xs pt-2 border-t border-gray-200">
+        <div className="flex items-center gap-1 text-gray-600">
           <DollarSign className="w-3 h-3" />
-          <span>Fourchette de prix</span>
+          <span>Price range</span>
         </div>
-        <span className="font-medium dark:text-white">
+        <span className="font-medium text-black">
           {minPrice.toFixed(2)}€ - {maxPrice.toFixed(2)}€
         </span>
       </div>

@@ -38,10 +38,6 @@ export const useChat = () => {
 
         const data = response.data
 
-        if (data.error) {
-          throw new Error(data.error)
-        }
-
         if (data.session_id) {
           setSessionId(data.session_id)
         }
@@ -65,23 +61,76 @@ export const useChat = () => {
           }
         }
 
+        // Always generate a response, even if there's an error
+        // If there's an error, show it as the assistant's message
+        // Use conversational_response if available, otherwise product_message, but don't duplicate
+        const messageContent = data.error 
+          ? `Sorry, an error occurred: ${data.error}` 
+          : (data.conversational_response || data.product_message || "I couldn't generate a response.")
+        
         const assistantMessage = {
           id: (Date.now() + 1).toString(),
           role: "assistant",
-          content: data.conversational_response || data.product_message || "",
+          content: messageContent,
           products: products,
           priceComparison: priceComparison,
-          productMessage: data.product_message,
+          // Only set productMessage if it's different from content to avoid duplication
+          productMessage: data.product_message && data.product_message !== messageContent ? data.product_message : null,
+          error: data.error,
           timestamp: new Date(),
         }
 
         setMessages((prev) => [...prev, assistantMessage])
+
+        // Show toast notification if there's an error, but still display the message
+        if (data.error) {
+          toast({
+            title: "Error",
+            description: data.error,
+            variant: "destructive",
+          })
+        }
       } catch (error) {
         console.error("Error sending message:", error)
+        // Extract error message from various possible locations
+        let errorMessage = "An error occurred while sending the message"
+        
+        if (error.response) {
+          // Server responded with error
+          if (error.response.data) {
+            if (error.response.data.error) {
+              errorMessage = error.response.data.error
+            } else if (error.response.data.detail) {
+              errorMessage = error.response.data.detail
+            } else if (typeof error.response.data === 'string') {
+              errorMessage = error.response.data
+            }
+          } else if (error.response.status === 500) {
+            errorMessage = "Server error. Please try again later."
+          } else if (error.response.status === 422) {
+            errorMessage = "Invalid request. Please check your input."
+          }
+        } else if (error.message) {
+          errorMessage = error.message
+        }
+        
+        // Always generate a response message even on network errors
+        const errorResponseMessage = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: `Sorry, an error occurred: ${errorMessage}`,
+          products: [],
+          priceComparison: null,
+          productMessage: null,
+          error: errorMessage,
+          timestamp: new Date(),
+        }
+        
+        setMessages((prev) => [...prev, errorResponseMessage])
+        
         toast({
-          title: "Erreur",
-          description:
-            error.response?.data?.error || error.message || "Une erreur est survenue lors de l'envoi du message",
+          title: "Error",
+          description: errorMessage,
           variant: "destructive",
         })
       } finally {
@@ -164,15 +213,22 @@ export const useChat = () => {
         })
       })
 
-      // Clear messages first, then set new ones to ensure proper update
+      // Clear messages first to replace current screen with loaded conversation
       setMessages([])
       setSessionId(null)
       
-      // Use requestAnimationFrame to ensure state updates properly
-      requestAnimationFrame(() => {
-        setMessages(loadedMessages)
-        setSessionId(conversationSessionId)
+      // Sort messages by timestamp to ensure chronological order
+      loadedMessages.sort((a, b) => {
+        const timeA = a.timestamp ? new Date(a.timestamp).getTime() : 0
+        const timeB = b.timestamp ? new Date(b.timestamp).getTime() : 0
+        return timeA - timeB
       })
+      
+      // Small delay to ensure DOM updates before loading new messages
+      // This ensures we switch from current screen to the loaded conversation
+      await new Promise(resolve => setTimeout(resolve, 50))
+      setMessages(loadedMessages)
+      setSessionId(conversationSessionId)
     } catch (error) {
       console.error("Error loading conversation:", error)
       toast({

@@ -24,9 +24,22 @@ class ShoppingWorkflow:
     
     def __init__(self):
         """Initialize the workflow."""
-        self.graph = self._build_graph()
-        self.app = self.graph.compile()
-        self.repository = SQLiteRepository()  # Initialize repository
+        print("🔧 [Workflow] Initializing ShoppingWorkflow...")
+        try:
+            self.graph = self._build_graph()
+            print("✅ [Workflow] Graph built successfully")
+            self.app = self.graph.compile()
+            print("✅ [Workflow] Graph compiled successfully")
+            self.repository = SQLiteRepository()  # Initialize repository
+            print("✅ [Workflow] Repository initialized successfully")
+            print("✅ [Workflow] ShoppingWorkflow initialized and ready!")
+        except Exception as e:
+            import traceback
+            print(f"❌ [Workflow] ERROR during initialization: {str(e)}")
+            print(f"❌ [Workflow] Exception type: {type(e).__name__}")
+            print(f"❌ [Workflow] Full traceback:")
+            print(traceback.format_exc())
+            raise
     
     def _build_graph(self) -> StateGraph:
         """
@@ -60,7 +73,7 @@ class ShoppingWorkflow:
             Decide if we should skip understanding (reuse previous query).
             
             Returns:
-                "skip" if negative feedback and session exists, "understand" otherwise
+                "skip" if negative feedback and session exists with valid query, "understand" otherwise
             """
             is_negative = state.get("is_negative_feedback", False)
             session_id = state.get("session_id")
@@ -68,6 +81,9 @@ class ShoppingWorkflow:
             if is_negative and session_id:
                 session = session_manager.get_session(session_id)
                 if session and session.last_structured_query:
+                    # Ensure we have a valid structured_query in state
+                    if not state.get("structured_query"):
+                        state["structured_query"] = session.last_structured_query
                     return "skip"
             
             return "understand"
@@ -138,7 +154,7 @@ class ShoppingWorkflow:
         initial_state: ShoppingState = {
             "user_message": user_message,
             "session_id": session_id,
-            "structured_query": previous_query,  # May be overridden by understand_query_node
+            "structured_query": previous_query,  # Will be reused if negative feedback, otherwise overridden by understand_query_node
             "products": [],
             "excluded_product_links": excluded_links,
             "price_comparison": None,
@@ -149,13 +165,25 @@ class ShoppingWorkflow:
             "error": None
         }
         
+        # If this looks like negative feedback, set the flag early
+        # This helps ensure structured_query is preserved
+        if previous_query and any(phrase in user_message.lower() for phrase in ["je n'aime pas", "pas ça", "pas intéressé"]):
+            # Don't set is_negative_feedback here, let check_feedback_node do it
+            # But ensure structured_query is set
+            pass
+        
         # Run the workflow with error handling
         try:
+            print(f"🚀 [Workflow] Invoking LangGraph workflow with initial_state keys: {list(initial_state.keys())}")
             result = self.app.invoke(initial_state)
+            print(f"✅ [Workflow] LangGraph workflow completed. Result keys: {list(result.keys()) if result else 'None'}")
         except Exception as e:
             # If workflow fails, return error state
             import traceback
-            print(f"Error in workflow execution: {str(e)}")
+            print(f"❌ [Workflow] CRITICAL ERROR in workflow execution:")
+            print(f"❌ [Workflow] Exception type: {type(e).__name__}")
+            print(f"❌ [Workflow] Exception message: {str(e)}")
+            print(f"❌ [Workflow] Full traceback:")
             print(traceback.format_exc())
             
             return {
@@ -175,17 +203,22 @@ class ShoppingWorkflow:
         # Update session with new data
         if result.get("structured_query"):
             try:
+                print(f"💾 [Workflow] Updating session {session_id} with new structured_query")
                 session_manager.update_session(
                     session_id=session_id,
                     excluded_links=result.get("excluded_product_links", []),
                     structured_query=result.get("structured_query")
                 )
+                print(f"✅ [Workflow] Session updated successfully")
             except Exception as e:
                 # Don't fail if session update fails, just log it
-                print(f"Warning: Failed to update session: {str(e)}")
+                import traceback
+                print(f"⚠️ [Workflow] Warning: Failed to update session: {str(e)}")
+                print(f"⚠️ [Workflow] Traceback: {traceback.format_exc()}")
         
         # Save to database
         try:
+            print(f"💾 [Workflow] Saving to database...")
             # Save conversation
             assistant_response = result.get("conversational_response") or result.get("product_message")
             self.repository.save_conversation(
@@ -194,10 +227,12 @@ class ShoppingWorkflow:
                 assistant_response=assistant_response,
                 structured_query=result.get("structured_query")
             )
+            print(f"✅ [Workflow] Conversation saved")
             
             # Save search if products were found
             if result.get("products") and len(result.get("products", [])) > 0:
                 query_text = result.get("structured_query").query_text if result.get("structured_query") else user_message
+                print(f"💾 [Workflow] Saving search with {len(result.get("products", []))} products")
                 self.repository.save_search(
                     session_id=session_id,
                     query_text=query_text,
@@ -210,8 +245,11 @@ class ShoppingWorkflow:
                     products=result.get("products", []),
                     search_query=query_text
                 )
+                print(f"✅ [Workflow] Search and products cached")
         except Exception as e:
-            print(f"Warning: Failed to save to database: {str(e)}")
+            import traceback
+            print(f"⚠️ [Workflow] Warning: Failed to save to database: {str(e)}")
+            print(f"⚠️ [Workflow] Traceback: {traceback.format_exc()}")
         
         return result
 

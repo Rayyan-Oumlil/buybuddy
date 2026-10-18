@@ -3,22 +3,18 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 
 export const DarkModeToggle = () => {
+  // Désactiver le mode sombre - toujours en mode clair
   const [isDark, setIsDark] = useState(false)
 
   useEffect(() => {
-    const theme = localStorage.getItem("theme")
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-    const shouldBeDark = theme === "dark" || (!theme && prefersDark)
-    
-    setIsDark(shouldBeDark)
-    document.documentElement.classList.toggle("dark", shouldBeDark)
+    // Toujours forcer le mode clair
+    document.documentElement.classList.remove("dark")
+    localStorage.setItem("theme", "light")
   }, [])
 
   const toggleTheme = () => {
-    const newIsDark = !isDark
-    setIsDark(newIsDark)
-    localStorage.setItem("theme", newIsDark ? "dark" : "light")
-    document.documentElement.classList.toggle("dark", newIsDark)
+    // Ne rien faire - pas de transition, toujours en mode clair
+    // On peut garder la fonction vide ou la supprimer
   }
 
   return (

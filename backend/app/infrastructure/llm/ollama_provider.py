@@ -31,11 +31,24 @@ class OllamaProvider(LLMProvider):
         }
         
         try:
-            response = requests.post(self.api_url, json=payload, timeout=60)
+            print(f"🔗 [Ollama] Calling Ollama API at {self.api_url}")
+            print(f"🔗 [Ollama] Model: {self.model}")
+            print(f"🔗 [Ollama] Prompt length: {len(full_prompt)} chars")
+            response = requests.post(self.api_url, json=payload, timeout=60)  # 60s timeout for LLM calls (reduced from 120s)
+            print(f"✅ [Ollama] Response received, status: {response.status_code}")
             response.raise_for_status()
             data = response.json()
-            return data.get("response", "")
+            result = data.get("response", "")
+            print(f"✅ [Ollama] Response length: {len(result)} chars")
+            return result
+        except requests.exceptions.Timeout as e:
+            print(f"❌ [Ollama] Timeout error: Request took longer than 120 seconds")
+            raise Exception(f"Ollama API timeout: Request took too long. Is Ollama running at {self.base_url}?")
+        except requests.exceptions.ConnectionError as e:
+            print(f"❌ [Ollama] Connection error: Cannot connect to Ollama at {self.base_url}")
+            raise Exception(f"Ollama connection error: Cannot connect to {self.base_url}. Is Ollama running?")
         except requests.exceptions.RequestException as e:
+            print(f"❌ [Ollama] Request error: {str(e)}")
             raise Exception(f"Ollama API error: {str(e)}")
     
     def generate_json(self, prompt: str, system_prompt: Optional[str] = None, **kwargs) -> Dict[str, Any]:

@@ -61,6 +61,7 @@ class SQLiteRepository:
         Returns:
             List of conversation dictionaries
         """
+        print(f"🔍 [Repository] Getting conversation history for session_id: {session_id}")
         with get_db() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -71,7 +72,9 @@ class SQLiteRepository:
             """, (session_id, limit))
             
             rows = cursor.fetchall()
-            return [self._row_to_dict(row) for row in rows]
+            print(f"✅ [Repository] Found {len(rows)} conversations for session {session_id}")
+            result = [self._row_to_dict(row) for row in rows]
+            return result
     
     def save_search(
         self,
@@ -222,6 +225,58 @@ class SQLiteRepository:
                     continue
             
             return products
+    
+    def delete_conversation(self, session_id: str) -> bool:
+        """
+        Delete all conversations for a session.
+        
+        Args:
+            session_id: Session identifier
+            
+        Returns:
+            True if deleted, False otherwise
+        """
+        with get_db() as conn:
+            cursor = conn.cursor()
+            
+            # Delete conversations
+            cursor.execute("""
+                DELETE FROM conversations
+                WHERE session_id = ?
+            """, (session_id,))
+            conversations_deleted = cursor.rowcount
+            
+            # Also delete related searches
+            cursor.execute("""
+                DELETE FROM searches
+                WHERE session_id = ?
+            """, (session_id,))
+            searches_deleted = cursor.rowcount
+            
+            # Return True if at least conversations were deleted
+            return conversations_deleted > 0
+    
+    def update_conversation_title(self, session_id: str, custom_title: str) -> bool:
+        """
+        Update the custom title for a conversation session.
+        
+        Args:
+            session_id: Session identifier
+            custom_title: New custom title
+            
+        Returns:
+            True if updated, False otherwise
+        """
+        with get_db() as conn:
+            cursor = conn.cursor()
+            # Update all conversations for this session with the custom title
+            cursor.execute("""
+                UPDATE conversations
+                SET custom_title = ?
+                WHERE session_id = ?
+            """, (custom_title, session_id))
+            
+            return cursor.rowcount > 0
     
     def _row_to_dict(self, row: Row) -> Dict[str, Any]:
         """

@@ -90,7 +90,10 @@ Examples:
 """
 
         try:
+            print(f"🤖 [QueryUnderstanding] Calling LLM to understand query: '{user_message[:50]}'")
+            print(f"🤖 [QueryUnderstanding] LLM provider: {type(self.llm).__name__}")
             result = self.llm.generate_json(prompt, system_prompt=self.system_prompt)
+            print(f"✅ [QueryUnderstanding] LLM returned: {result}")
             
             # Ensure all required fields exist with defaults
             structured_query = {
@@ -111,6 +114,12 @@ Examples:
             
         except Exception as e:
             # Fallback: return basic structure with original query
+            import traceback
+            print(f"❌ [QueryUnderstanding] Error in understand: {str(e)}")
+            print(f"❌ [QueryUnderstanding] Exception type: {type(e).__name__}")
+            print(f"❌ [QueryUnderstanding] Full traceback:")
+            print(traceback.format_exc())
+            print(f"⚠️ [QueryUnderstanding] Falling back to basic structure")
             return {
                 "product_type": "",
                 "category": None,
