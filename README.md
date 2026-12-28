@@ -4,6 +4,8 @@ An intelligent product search service that allows users to specify what they wan
 
 BuyBuddy leverages AI agents to understand user queries, research products, compare prices, and provide intelligent shopping recommendations.
 
+![The chat screen](docs/screenshot.png)
+
 ## ✨ Features
 
 - 🤖 **AI-Powered Query Understanding**: Natural language processing to understand user shopping intent
