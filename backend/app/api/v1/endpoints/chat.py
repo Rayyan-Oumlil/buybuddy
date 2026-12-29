@@ -4,10 +4,16 @@ Uses LangGraph workflow to orchestrate agents.
 """
 
 from fastapi import APIRouter, HTTPException
+from app.core.config import settings
 from app.models.schemas import ChatRequest, ChatResponse
 from app.workflows.shopping_workflow import ShoppingWorkflow
 
 router = APIRouter()
+
+PAUSED_MESSAGE = (
+    "Live search is paused on this demo, so I can't look up prices right now. "
+    "Nothing is wrong with your question."
+)
 
 # Workflow singleton (lazy initialization)
 _workflow = None
@@ -60,6 +66,12 @@ async def chat(request: ChatRequest):
     
     Returns structured query information and product results.
     """
+    if not settings.live_search:
+        return ChatResponse(
+            message=request.message,
+            conversational_response=PAUSED_MESSAGE,
+        )
+
     try:
         print(f"📥 Received chat request: message='{request.message[:100]}', session_id={request.session_id}")
         

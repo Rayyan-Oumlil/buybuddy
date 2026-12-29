@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-6"
     daily_request_limit: int = 200
+
+    @property
+    def live_search(self) -> bool:
+        llm_keys = {
+            "anthropic": self.anthropic_api_key,
+            "openai": self.openai_api_key,
+            "deepseek": self.deepseek_api_key,
+            "ollama": self.ollama_base_url,
+        }
+        return bool(self.serper_api_key and llm_keys.get(self.llm_provider.lower()))
     
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE),
