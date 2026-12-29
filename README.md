@@ -18,6 +18,9 @@ The shops and prices in these pictures are made-up examples.
 - ✅ **Offers are checked before they are shown**: straps, cases, wrong models, phone-plan prices and shops that ship from abroad are left out, so "best price" is the product itself
 - 💬 **Follow-ups**: "something cheaper", "show me others", a new colour or budget, or a question about the offers shown
 - 🛍️ **Links to the shop's own page** when it can be identified, otherwise to the Google Shopping offer
+- 🏷️ **"Our pick"** next to the best price, and one-tap **new only / used only**
+- 🔗 **Share a search** by a read-only link, frozen as it was
+- 👤 **Optional accounts**: the same searches on every device, no email sent, recovery code instead of a reset link
 - 🌍 **English and French interface**, desktop and phone
 
 ## 🧠 How it works
@@ -28,7 +31,9 @@ A LangGraph workflow with three steps:
 2. **Search**: Google Shopping through serper.dev, filtered to the budget
 3. **Choose** (LLM): keep the offers that really are the product, and say how they differ
 
-The follow-up buttons skip step 1. Offers are saved with each answer, so a reload shows exactly what was shown, and a repeated opening question is answered from the last six hours.
+The follow-up buttons skip step 1. A short opening question is searched while step 1 still runs, and the result is used when the guess was right. Every search is asked in two wordings and merged with offers checked in the last six hours, because Google shows different ones each time.
+
+Offers are saved with each answer, so a reload shows exactly what was shown, and a repeated opening question is answered from the last six hours.
 
 ## 🚀 Tech Stack
 
@@ -132,6 +137,8 @@ Once the backend is running, visit:
 - `POST /api/v1/chat` - Ask for a product, or follow up with the returned `session_id`
 - `GET /api/v1/go/{session}/{turn}/{offer}` - Redirect to the shop
 - `GET /api/v1/history?ids=` - Titles of the given sessions; `GET`, `PATCH` and `DELETE /api/v1/history/{session}` for one
+- `POST /api/v1/history/{session}/share` - A read-only link; `GET /api/v1/shared/{id}` reads it
+- `/api/v1/account` - Who is signed in; `POST` to create, and `/sign-in`, `/sign-out`, `/recover`, `/password`, `/delete`
 - `GET /api/v1/health` - Health check
 
 ## 🧪 Testing
