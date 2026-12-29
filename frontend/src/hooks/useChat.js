@@ -1,92 +1,71 @@
-import { useCallback, useRef, useState } from "react"
-import axios from "axios"
+import { useCallback, useEffect, useRef, useState } from "react"
 
-import { rememberOffer, rememberSession } from "@/lib/ownSessions"
-import { parseServerTime, summarize } from "@/lib/format"
+import { api } from "@/lib/api"
+import { currentSession, rememberSession, setCurrentSession } from "@/lib/ownSessions"
 import { EXAMPLES } from "@/lib/exampleResult"
 
-const API = "/api/v1"
-const PRODUCT_WAIT = 90000
+const problem = (error) => {
+  console.error("Request failed:", error)
+  return { content: "", products: [], error: error.code }
+}
 
-const errorText = (error) =>
-  error.response?.data?.error || error.response?.data?.detail || "The connection failed."
+const toMessages = (turns) =>
+  turns.flatMap(({ id, message, reply, products }) => [
+    { id: `${id}-user`, role: "user", content: message },
+    { id: `${id}-reply`, role: "assistant", content: reply, products },
+  ])
 
-const toMessages = (history, products) =>
-  history
-    .map((item) => {
-      const at = item.timestamp || item.created_at
-      let query = item.user_message
-      try {
-        query = JSON.parse(item.structured_query)?.query_text || query
-      } catch {
-        // Old rows have no structured query: the message itself is matched.
-      }
-      const wanted = String(query).toLowerCase()
-      const found = products.filter((p) => {
-        const searched = p.search_query?.toLowerCase()
-        return searched && (searched.includes(wanted) || wanted.includes(searched.substring(0, 20)))
-      })
-      return { at: parseServerTime(at).getTime(), item, found }
-    })
-    .sort((a, b) => a.at - b.at)
-    .flatMap(({ at, item, found }, index) => [
-      { id: `${at}-${index}-user`, role: "user", content: item.user_message },
-      { id: `${at}-${index}-reply`, role: "assistant", content: item.assistant_response || "", products: found },
-    ])
-
-export const useChat = (liveSearch) => {
+export const useChat = () => {
   const [messages, setMessages] = useState([])
   const [isLoading, setIsLoading] = useState(false)
   const [sessionId, setSessionId] = useState(null)
+  const [answered, setAnswered] = useState(0) // grows with every saved answer, so the history list refreshes
   const turn = useRef(0) // a reply that arrives after the user moved on is dropped
-  const session = useRef(null)
 
-  const open = useCallback((id, next) => {
+  const session = useRef(null) // read by a question sent in the same moment as "New search"
+
+  const enter = useCallback((id) => {
     session.current = id
     setSessionId(id)
-    setMessages(next)
+    setCurrentSession(id)
   }, [])
+  const open = useCallback(
+    (id, next) => {
+      enter(id)
+      setMessages(next)
+    },
+    [enter]
+  )
 
+  // "action" says which follow-up button was used, so the server does not have to guess.
   const sendMessage = useCallback(
-    async (content) => {
+    async (content, action) => {
       const mine = ++turn.current
       const id = Date.now()
-      // A question asked under an example starts a real conversation.
-      setMessages((prev) => [...prev.filter((m) => !m.isExample), { id: `${id}-user`, role: "user", content }])
+      // A new question replaces an example or a question that failed.
+      setMessages((prev) => {
+        const failed = prev[prev.length - 1]?.error ? prev.slice(0, -2) : prev
+        return [...failed.filter((m) => !m.isExample), { id: `${id}-user`, role: "user", content, action }]
+      })
       setIsLoading(true)
 
       let reply
       try {
-        const { data } = await axios.post(
-          `${API}/chat`,
-          { message: content, session_id: session.current },
-          { timeout: PRODUCT_WAIT }
-        )
-        const products = data.products || []
-        if (data.session_id) rememberSession(data.session_id)
+        const data = await api("/chat", { method: "POST", body: { message: content, session_id: session.current, action } })
+        rememberSession(data.session_id)
+        setAnswered((count) => count + 1)
         if (turn.current !== mine) return
-        if (data.session_id) {
-          session.current = data.session_id
-          setSessionId(data.session_id)
-          const best = summarize(products)
-          if (best.priced) rememberOffer(data.session_id, best.offers[0])
-        }
-        reply = {
-          content: data.conversational_response || data.product_message || "",
-          products,
-          error: data.error,
-          paused: liveSearch === false && products.length === 0,
-        }
+        enter(data.session_id)
+        reply = { content: data.reply, products: data.products }
       } catch (error) {
-        console.error("Error sending message:", error)
-        reply = { content: "", products: [], error: errorText(error) }
+        reply = problem(error)
       }
 
       if (turn.current !== mine) return
       setMessages((prev) => [...prev, { id: `${id}-reply`, role: "assistant", ...reply }])
       setIsLoading(false)
     },
-    [liveSearch]
+    [enter]
   )
 
   const loadConversation = useCallback(
@@ -94,22 +73,22 @@ export const useChat = (liveSearch) => {
       const mine = ++turn.current
       open(id, [])
       setIsLoading(true)
+      let next
       try {
-        const [history, products] = await Promise.all([
-          axios.get(`${API}/history/conversations`, { params: { session_id: id, limit: 100 } }),
-          axios.get(`${API}/history/conversation/${id}/products`),
-        ])
-        if (turn.current !== mine) return
-        setMessages(toMessages(history.data, products.data))
+        next = toMessages(await api(`/history/${id}`))
       } catch (error) {
-        console.error("Error loading conversation:", error)
-        if (turn.current !== mine) return
-        setMessages([{ id: "load-failed", role: "assistant", content: "", products: [], error: errorText(error) }])
+        next = [{ id: "load-failed", role: "assistant", ...problem(error) }]
       }
+      if (turn.current !== mine) return
+      setMessages(next)
       setIsLoading(false)
     },
     [open]
   )
+
+  useEffect(() => {
+    if (currentSession()) loadConversation(currentSession())
+  }, [loadConversation])
 
   const showExample = useCallback(
     (key) => {
@@ -130,5 +109,5 @@ export const useChat = (liveSearch) => {
     open(null, [])
   }, [open])
 
-  return { messages, isLoading, sessionId, sendMessage, loadConversation, showExample, startNewConversation }
+  return { messages, isLoading, sessionId, answered, sendMessage, loadConversation, showExample, startNewConversation }
 }

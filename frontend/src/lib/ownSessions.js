@@ -1,26 +1,23 @@
-import { safeLink } from "./format"
+// There are no accounts: the ids of the searches made in this browser are kept here.
+const OWN = "buybuddy.sessions"
+const CURRENT = "buybuddy.current"
 
-const KEY = "buybuddy.sessions"
-const SEEN = "buybuddy.seen"
-
-const read = (key, empty) => {
+export const ownSessions = () => {
   try {
-    return JSON.parse(localStorage.getItem(key)) || empty
+    return JSON.parse(localStorage.getItem(OWN)) || []
   } catch {
-    return empty
+    return []
   }
 }
 
-export const ownSessions = () => read(KEY, [])
-
 export const rememberSession = (id) => {
-  localStorage.setItem(KEY, JSON.stringify([id, ...ownSessions().filter((other) => other !== id)].slice(0, 30)))
+  localStorage.setItem(OWN, JSON.stringify([id, ...ownSessions().filter((other) => other !== id)].slice(0, 30)))
 }
 
-// The cheapest offer a search found, kept here so history can show it without asking the server again.
-export const seenOffers = () => read(SEEN, {})
-
-export const rememberOffer = (id, { price, image }) => {
-  const kept = Object.entries({ ...seenOffers(), [id]: { price, image: safeLink(image) } })
-  localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(kept.slice(-30))))
+export const forgetSession = (id) => {
+  localStorage.setItem(OWN, JSON.stringify(ownSessions().filter((other) => other !== id)))
 }
+
+// The open search belongs to one tab, so a reload brings it back there.
+export const currentSession = () => sessionStorage.getItem(CURRENT)
+export const setCurrentSession = (id) => (id ? sessionStorage.setItem(CURRENT, id) : sessionStorage.removeItem(CURRENT))

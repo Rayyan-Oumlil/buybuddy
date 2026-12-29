@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Pencil, Trash2 } from "lucide-react"
 
+import { t } from "@/lib/text"
 import { ProductPicture } from "./ProductPicture"
 
 export const Searches = ({ history, onOpen, onRename, onDelete }) => {
@@ -10,11 +11,11 @@ export const Searches = ({ history, onOpen, onRename, onDelete }) => {
   return (
     <div className="feed">
       <div className="col">
-        <h1 className="d" style={{ fontSize: 32 }}>Your searches</h1>
-        <input className="field" aria-label="Filter searches" placeholder="Filter by name" value={filter} onChange={(event) => setFilter(event.target.value)} />
-        {history.failed && <p className="m" role="alert">History could not be loaded.</p>}
+        <h1 className="d" style={{ fontSize: 32 }}>{t.yourSearches}</h1>
+        <input className="field" aria-label={t.filter} placeholder={t.filter} value={filter} onChange={(event) => setFilter(event.target.value)} />
+        {history.failed && <p className="m" role="alert">{t.historyFailed}</p>}
         {!history.failed && listed.length === 0 && (
-          <p className="m">{history.items.length === 0 ? "Your searches will show up here." : "No search matches that name."}</p>
+          <p className="m">{history.items.length === 0 ? t.noSearches : t.noMatch}</p>
         )}
         {listed.length > 0 && (
           <div className="list" style={{ flex: "none" }}>
@@ -27,13 +28,13 @@ export const Searches = ({ history, onOpen, onRename, onDelete }) => {
                   <b>{item.title}</b>
                   <span className="m" style={{ display: "block", fontSize: 13 }}>
                     {item.when}
-                    {item.offer && ` · from ${item.offer.price}`}
+                    {item.offer && ` · ${t.from(item.offer.price)}`}
                   </span>
                 </button>
-                <button className="btn icon" aria-label={`Rename ${item.title}`} onClick={() => onRename(item)}>
+                <button className="btn icon" aria-label={`${t.rename} ${item.title}`} onClick={() => onRename(item)}>
                   <Pencil size={16} aria-hidden="true" />
                 </button>
-                <button className="btn icon" aria-label={`Delete ${item.title}`} onClick={() => onDelete(item)}>
+                <button className="btn icon" aria-label={`${t.delete} ${item.title}`} onClick={() => onDelete(item)}>
                   <Trash2 size={16} aria-hidden="true" />
                 </button>
               </div>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react"
-import axios from "axios"
 import { Menu, Plus } from "lucide-react"
 
 import { Chat } from "./components/Chat"
@@ -10,20 +9,21 @@ import { Sidebar } from "./components/Sidebar"
 import { useChat } from "./hooks/useChat"
 import { useHistory } from "./hooks/useHistory"
 import { useRoute } from "./hooks/useRoute"
+import { api } from "./lib/api"
 import { EXAMPLES } from "./lib/exampleResult"
+import { t } from "./lib/text"
 
 function App() {
   const [path, go] = useRoute()
   const [liveSearch, setLiveSearch] = useState(null) // null until the server says
   const [menuOpen, setMenuOpen] = useState(false)
   const [task, setTask] = useState(null)
-  const chat = useChat(liveSearch)
-  const history = useHistory(chat.sessionId)
+  const chat = useChat()
+  const history = useHistory(chat.answered)
 
   useEffect(() => {
-    axios
-      .get("/api/v1/health")
-      .then((response) => setLiveSearch(response.data.live_search ?? null))
+    api("/health")
+      .then((health) => setLiveSearch(health.live_search ?? null))
       .catch((error) => console.error("Health check failed:", error))
   }, [])
 
@@ -80,7 +80,7 @@ function App() {
     onDelete: ask("delete"),
   }
   const heading =
-    path === "/searches" ? "Searches" : chat.messages.find((m) => m.role === "user")?.content || "New search"
+    path === "/searches" ? t.searches : chat.messages.find((m) => m.role === "user")?.content || t.newSearch
 
   const remove = async (id) => {
     await history.remove(id)
@@ -99,11 +99,11 @@ function App() {
         )}
         <main className="main">
           <div className="top">
-            <button className="btn icon ph" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
+            <button className="btn icon ph" aria-label={t.menu} onClick={() => setMenuOpen(true)}>
               <Menu size={22} aria-hidden="true" />
             </button>
             <span className="sp m" style={{ overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", minWidth: 0 }}>{heading}</span>
-            <button className="btn icon ph" aria-label="New search" onClick={newSearch}>
+            <button className="btn icon ph" aria-label={t.newSearch} onClick={newSearch}>
               <Plus size={22} aria-hidden="true" />
             </button>
           </div>

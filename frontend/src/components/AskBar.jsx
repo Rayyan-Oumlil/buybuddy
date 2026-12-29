@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { ArrowUp } from "lucide-react"
 
+import { t } from "@/lib/text"
+
 export const AskBar = ({ label, placeholder, onSend, disabled, autoFocus }) => {
   const [text, setText] = useState("")
 
@@ -21,7 +23,7 @@ export const AskBar = ({ label, placeholder, onSend, disabled, autoFocus }) => {
         maxLength={500}
         autoFocus={autoFocus}
       />
-      <button className="btn send" type="submit" aria-label="Send" disabled={disabled}>
+      <button className="btn send" type="submit" aria-label={t.send} disabled={disabled}>
         <ArrowUp size={22} strokeWidth={2.4} aria-hidden="true" />
       </button>
     </form>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
+import { t } from "@/lib/text"
+
 export const HistoryDialog = ({ task, onRename, onDelete, onClose }) => {
   const dialog = useRef(null)
   const [draft, setDraft] = useState(task.item.title)
@@ -28,17 +30,17 @@ export const HistoryDialog = ({ task, onRename, onDelete, onClose }) => {
   return (
     <dialog ref={dialog} onCancel={onClose} aria-labelledby="history-dialog-title">
       <form className="card" onSubmit={submit}>
-        <h2 id="history-dialog-title" className="d" style={{ fontSize: 22 }}>{renaming ? "Rename search" : "Delete this search?"}</h2>
+        <h2 id="history-dialog-title" className="d" style={{ fontSize: 22 }}>{renaming ? t.renameTitle : t.deleteTitle}</h2>
         {renaming ? (
-          <input className="field" aria-label="New name" value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)} autoFocus />
+          <input className="field" aria-label={t.newName} value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)} autoFocus />
         ) : (
-          <p className="m">“{task.item.title}” will be removed. This can&apos;t be undone.</p>
+          <p className="m">{t.deleteText(task.item.title)}</p>
         )}
-        {failed && <p role="alert" style={{ color: "#C2413A" }}>That didn&apos;t work. Try again.</p>}
+        {failed && <p role="alert" style={{ color: "#C2413A" }}>{t.dialogFailed}</p>}
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <button className="btn" type="button" onClick={onClose}>Cancel</button>
+          <button className="btn" type="button" onClick={onClose}>{t.cancel}</button>
           <button className="btn go" type="submit" disabled={busy} style={renaming ? undefined : { background: "#C2413A", borderColor: "#C2413A" }}>
-            {renaming ? "Save" : "Delete"}
+            {renaming ? t.save : t.delete}
           </button>
         </div>
       </form>

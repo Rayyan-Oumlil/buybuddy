@@ -1,34 +1,46 @@
 import { ArrowUpRight } from "lucide-react"
 
-import { formatLike, priceValue, safeLink } from "@/lib/format"
+import { formatLike, safeLink, shortCount } from "@/lib/format"
+import { t } from "@/lib/text"
 import { ProductPicture } from "./ProductPicture"
 
 export const PriceLine = ({ summary, isExample }) => {
-  const { priced, offers, highest, marks } = summary
+  const { offers, highest, marks } = summary
   if (marks.length === 0) return null
   const lowest = offers[0].price
   return (
     <div className="card" style={{ padding: "16px 18px", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <b style={{ fontSize: 14 }}>{priced} prices compared</b>
-        {isExample && <span className="ex">Example · made-up shops and prices</span>}
+        <b style={{ fontSize: 14 }}>{t.compared(offers.length)}</b>
+        {isExample ? <span className="ex">{t.exampleLine}</span> : <span className="m" style={{ fontSize: 13 }}>{t.leftOut}</span>}
       </div>
-      <div className="scale" role="img" aria-label={`Prices run from ${lowest} to ${highest}`}>
+      <div className="scale" role="img" aria-label={t.range(lowest, highest)}>
         {marks.map((mark, index) => (
-          <i key={index} style={{ left: `${mark}%`, background: index === 0 ? "#0B6B45" : "#8F8F87" }} />
+          <i key={index} style={{ left: `${mark}%`, background: index === 0 ? "#0B6B45" : "#8F8F87", zIndex: index === 0 ? 1 : 0 }} />
         ))}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-        <b className="g">{lowest} cheapest</b>
-        <span className="m">{highest} highest</span>
+        <b className="g">{lowest} {t.cheapest}</b>
+        <span className="m">{highest} {t.highest}</span>
       </div>
     </div>
   )
 }
 
-const about = (offer) => [offer.platform, offer.description].filter(Boolean).join(" · ")
+const About = ({ offer, size }) => (
+  <div className="m about" style={{ fontSize: size }}>
+    <span>{offer.platform}</span>
+    {offer.rating && (
+      <span>
+        <span className="hid">{t.stars(offer.rating, offer.reviews)}</span>
+        <span aria-hidden="true">★ {offer.rating}{offer.reviews ? ` (${shortCount(offer.reviews)})` : ""}</span>
+      </span>
+    )}
+    {offer.delivery && <span>{offer.delivery}</span>}
+  </div>
+)
 
-export const BestOffer = ({ offer, saving, art, action }) => {
+export const BestOffer = ({ offer, art, action }) => {
   const link = safeLink(offer.link)
   return (
     <div className="best">
@@ -36,18 +48,16 @@ export const BestOffer = ({ offer, saving, art, action }) => {
         <ProductPicture image={offer.image} art={art} size={112} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-        {priceValue(offer.price) > 0 && (
-          <span className="deal">{saving ? `Best price · save ${saving}` : "Best price"}</span>
-        )}
+        <span className="deal">{t.best}</span>
         <b className="name" style={{ fontSize: 19 }}>{offer.name}</b>
-        <span className="m name" style={{ fontSize: 14 }}>{about(offer)}</span>
+        <About offer={offer} size={14} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start", paddingRight: 6 }}>
-        <b className="d" style={{ fontSize: 36 }}>{offer.price || "No price"}</b>
+        <b className="d" style={{ fontSize: 36, whiteSpace: "nowrap" }}>{offer.price}</b>
         {action ??
           (link && (
-            <a className="btn go" href={link} target="_blank" rel="noopener noreferrer">
-              Go to shop
+            <a className="btn go" href={link} target="_blank" rel="noopener">
+              {t.goToShop}
               <ArrowUpRight size={17} strokeWidth={2.2} aria-hidden="true" />
             </a>
           ))}
@@ -58,12 +68,11 @@ export const BestOffer = ({ offer, saving, art, action }) => {
 
 export const OfferList = ({ offers, lowest, art }) => {
   if (offers.length === 0) return null
-  const low = priceValue(lowest)
   return (
     <div className="list">
       {offers.map((offer, index) => {
         const link = safeLink(offer.link)
-        const extra = priceValue(offer.price) - low
+        const extra = offer.amount - lowest.amount
         return (
           <div className="line" key={`${offer.link}-${index}`}>
             <div className="thumb">
@@ -71,17 +80,15 @@ export const OfferList = ({ offers, lowest, art }) => {
             </div>
             <div style={{ minWidth: 0 }}>
               <b className="name" style={{ fontSize: 14 }}>{offer.name}</b>
-              <div className="m" style={{ fontSize: 13 }}>{offer.platform}</div>
+              <About offer={offer} size={13} />
             </div>
-            <div style={{ textAlign: "right" }}>
-              <b>{offer.price || "No price"}</b>
-              {priceValue(offer.price) > 0 && low > 0 && extra > 0 && (
-                <div className="m" style={{ fontSize: 12 }}>+{formatLike(extra, lowest)}</div>
-              )}
+            <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+              <b>{offer.price}</b>
+              {extra > 0 && <div className="m" style={{ fontSize: 12 }}>+{formatLike(extra, lowest.price)}</div>}
             </div>
             {link ? (
-              <a className="btn" href={link} target="_blank" rel="noopener noreferrer" aria-label={`View ${offer.name}`}>
-                <span className="word">View</span>
+              <a className="btn" href={link} target="_blank" rel="noopener" aria-label={t.viewOffer(offer.name, offer.platform)}>
+                <span className="word">{t.view}</span>
                 <ArrowUpRight size={16} aria-hidden="true" />
               </a>
             ) : (

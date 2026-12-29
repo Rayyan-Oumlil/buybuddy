@@ -1,3 +1,5 @@
+import { t } from "@/lib/text"
+
 const EYES = {
   wink: <path d="M39 38q3.5-4.5 7 0" />,
   look: <circle cx="43" cy="37" r="3.4" fill="currentColor" stroke="none" />,
@@ -19,7 +21,7 @@ export const Tag = ({ size = 34, mood = "wink", fill = "#0B6B45", ink = "#fff" }
 )
 
 export const Logo = ({ onClick }) => (
-  <button className="logo" onClick={onClick} aria-label="BuyBuddy home">
+  <button className="logo" onClick={onClick} aria-label={t.home}>
     <Tag />
     <span>
       buy<span className="g">buddy</span>

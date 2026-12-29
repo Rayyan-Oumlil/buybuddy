@@ -1,41 +1,29 @@
 import { useCallback, useEffect, useState } from "react"
-import axios from "axios"
 
-import { ownSessions, seenOffers } from "@/lib/ownSessions"
-import { conversationTitle, parseServerTime } from "@/lib/format"
-
-const API = "/api/v1/history"
+import { api } from "@/lib/api"
+import { forgetSession, ownSessions } from "@/lib/ownSessions"
+import { language, t } from "@/lib/text"
 
 const when = (value) => {
-  const date = parseServerTime(value)
+  const date = new Date(value)
   const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const days = Math.round((midnight(new Date()) - midnight(date)) / 86400000)
-  if (days === 0) return "Today"
-  if (days === 1) return "Yesterday"
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  if (days === 0) return t.today
+  if (days === 1) return t.yesterday
+  return date.toLocaleDateString(`${language}-CA`, { month: "short", day: "numeric" })
 }
 
-const fetchOne = async (id) => {
-  const { data } = await axios.get(`${API}/conversations`, { params: { session_id: id }, timeout: 10000 })
-  if (!data?.length) return null
-  const row = data.find((r) => r.custom_title) || data[0]
-  return {
-    id,
-    title: conversationTitle(row.user_message, row.custom_title),
-    when: when(row.timestamp || row.created_at),
-    offer: seenOffers()[id],
-  }
-}
-
-// The searches this browser made. There are no accounts, so the ids live in local storage.
+// The searches this browser made. "changed" grows when there is a new answer.
 export const useHistory = (changed) => {
   const [items, setItems] = useState([])
   const [failed, setFailed] = useState(false)
 
   const reload = useCallback(async () => {
+    const ids = ownSessions()
+    if (ids.length === 0) return
     try {
-      const all = await Promise.all(ownSessions().map(fetchOne))
-      setItems(all.filter(Boolean))
+      const found = await api("/history", { params: { ids: ids.join(",") } })
+      setItems(found.map((item) => ({ ...item, when: when(item.at) })))
       setFailed(false)
     } catch (error) {
       console.error("Error loading history:", error)
@@ -49,14 +37,15 @@ export const useHistory = (changed) => {
 
   const rename = useCallback(
     async (id, title) => {
-      await axios.patch(`${API}/conversation/${id}/title`, null, { params: { title } })
+      await api(`/history/${id}`, { method: "PATCH", params: { title } })
       await reload()
     },
     [reload]
   )
 
   const remove = useCallback(async (id) => {
-    await axios.delete(`${API}/conversation/${id}`)
+    await api(`/history/${id}`, { method: "DELETE" })
+    forgetSession(id)
     setItems((prev) => prev.filter((item) => item.id !== id))
   }, [])
 

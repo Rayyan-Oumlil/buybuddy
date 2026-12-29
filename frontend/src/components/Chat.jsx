@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from "react"
 
-import { priceValue, summarize } from "@/lib/format"
+import { byRating, summarize } from "@/lib/format"
 import { EXAMPLES } from "@/lib/exampleResult"
+import { t } from "@/lib/text"
 import { AskBar } from "./AskBar"
 import { Tag } from "./Logo"
 import { BestOffer, OfferList, PriceLine } from "./Offers"
 import { Art } from "./ProductPicture"
 
-const STEPS = ["Reading your request", "Searching the shops", "Comparing prices"]
-
 const Working = () => {
   const [step, setStep] = useState(0)
 
   useEffect(() => {
-    const timer = setInterval(() => setStep((now) => Math.min(now + 1, STEPS.length - 1)), 1500)
+    const timer = setInterval(() => setStep((now) => Math.min(now + 1, t.working.length - 1)), 1500)
     return () => clearInterval(timer)
   }, [])
 
@@ -22,7 +21,7 @@ const Working = () => {
       <div className="say">
         <Tag mood="look" />
         <span>
-          {STEPS.map((label, index) => (
+          {t.working.map((label, index) => (
             <span key={label} style={{ display: "block", color: index <= step ? "#141414" : "#8A8A83" }}>{label}</span>
           ))}
         </span>
@@ -50,18 +49,13 @@ const Problem = ({ title, text, mood, fill, children }) => (
   </div>
 )
 
-const Reply = ({ message, question, highestFirst, onRetry, onExample }) => {
-  if (message.paused) {
+const Reply = ({ message, question, rated, onRetry, onExample }) => {
+  if (message.error) {
+    const paused = message.error === "paused"
     return (
-      <Problem title="Live search is paused" mood="sleep" text="I can't look up prices right now. Your question is fine. You can still try an example.">
-        <ExampleChips onExample={onExample} />
-      </Problem>
-    )
-  }
-  if (message.error && message.products.length === 0) {
-    return (
-      <Problem title="That didn't go through" mood="sleep" fill="#C2413A" text={message.error}>
-        {question && <button className="btn solid" onClick={() => onRetry(question)}>Try again</button>}
+      <Problem title={paused ? t.pausedTitle : t.problem} mood="sleep" fill={paused ? undefined : "#C2413A"} text={t.errors[message.error] ?? t.errors.search_failed}>
+        {question && !paused && <button className="btn solid" onClick={() => onRetry(question.content, question.action)}>{t.retry}</button>}
+        {["paused", "daily_limit", "assistant_limit"].includes(message.error) && <ExampleChips onExample={onExample} />}
       </Problem>
     )
   }
@@ -69,11 +63,7 @@ const Reply = ({ message, question, highestFirst, onRetry, onExample }) => {
   const summary = summarize(message.products)
   const [best, ...rest] = summary.offers
   const art = message.isExample ? message.id.split("-")[0] : undefined
-  const text =
-    message.content ||
-    (message.isExample
-      ? `${best.platform} has the best price, ${summary.saving} under the highest offer.`
-      : !best && "I couldn't find anything for that. Try different words.")
+  const text = message.content || (message.isExample && t.exampleReply(best.platform, summary.gap))
 
   return (
     <>
@@ -86,28 +76,28 @@ const Reply = ({ message, question, highestFirst, onRetry, onExample }) => {
       {best && (
         <>
           <PriceLine summary={summary} isExample={message.isExample} />
-          <BestOffer offer={best} saving={summary.saving} art={art} />
-          <OfferList offers={highestFirst ? byPriceDown(rest) : rest} lowest={best.price} art={art} />
+          <BestOffer offer={best} art={art} />
+          <OfferList offers={rated ? byRating(rest) : rest} lowest={best} art={art} />
+          {!message.isExample && <p className="m" style={{ fontSize: 13 }}>{t.checkPrice}</p>}
         </>
       )}
     </>
   )
 }
 
-const byPriceDown = (offers) => [...offers].sort((a, b) => (priceValue(b.price) ?? 0) - (priceValue(a.price) ?? 0))
-
 export const Chat = ({ chat, liveSearch }) => {
   const { messages, isLoading, sendMessage, showExample } = chat
-  const [highestFirst, setHighestFirst] = useState(false)
+  const [rated, setRated] = useState(false)
+  const feed = useRef(null)
   const lastQuestion = useRef(null)
 
-  const last = messages[messages.length - 1]
-  const hasResults = last?.role === "assistant" && last.products.length > 0
+  // The buttons work on the last offers shown, even when the latest answer is only text.
+  const hasResults = messages.some((m) => m.products?.length > 0 && !m.isExample)
+  const failed = Boolean(messages[messages.length - 1]?.error)
 
   useEffect(() => {
-    setHighestFirst(false)
     // The question goes to the top, so an answer is read from its beginning.
-    lastQuestion.current?.scrollIntoView({ block: "start" })
+    if (feed.current && lastQuestion.current) feed.current.scrollTop = lastQuestion.current.offsetTop - 20
   }, [messages.length])
 
   const pick = (key) => (liveSearch === false ? showExample(key) : sendMessage(EXAMPLES[key].question))
@@ -118,17 +108,17 @@ export const Chat = ({ chat, liveSearch }) => {
       <div className="feed">
         <div style={{ margin: "auto", width: "100%", maxWidth: 660, display: "flex", flexDirection: "column", gap: 20, alignItems: "center", textAlign: "center", paddingBottom: 40 }}>
           <Tag size={112} />
-          <h1 className="d" style={{ fontSize: 34 }}>What are we buying?</h1>
-          <AskBar label="What do you want to buy?" placeholder="A product, and your budget" onSend={sendMessage} autoFocus />
+          <h1 className="d" style={{ fontSize: 34 }}>{t.buying}</h1>
+          <AskBar label={t.what} placeholder={t.buyingExample} onSend={(text) => sendMessage(text)} autoFocus />
           {liveSearch === false && (
-            <p role="status" className="ex" style={{ alignSelf: "center" }}>Live search is paused. These open examples.</p>
+            <p role="status" className="ex" style={{ alignSelf: "center" }}>{t.pausedApp}</p>
           )}
           <div className="picks">
             {Object.entries(EXAMPLES).map(([key, example]) => (
               <button className="pick" key={key} onClick={() => pick(key)}>
                 <span className="pic"><Art kind={key} size={64} /></span>
                 <b>{example.label}</b>
-                <span className="m">{example.question.match(/under.*/)?.[0]}</span>
+                <span className="m">{example.question.match(/(under|moins).*/)?.[0]}</span>
               </button>
             ))}
           </div>
@@ -139,7 +129,7 @@ export const Chat = ({ chat, liveSearch }) => {
 
   return (
     <>
-      <div className="feed" aria-live="polite">
+      <div className="feed" aria-live="polite" ref={feed}>
         <div className="col">
           {messages.map((message, index) =>
             message.role === "user" ? (
@@ -148,8 +138,8 @@ export const Chat = ({ chat, liveSearch }) => {
               <Reply
                 key={message.id}
                 message={message}
-                question={messages[index - 1]?.content}
-                highestFirst={highestFirst}
+                question={messages[index - 1]}
+                rated={rated}
                 onRetry={sendMessage}
                 onExample={showExample}
               />
@@ -159,16 +149,14 @@ export const Chat = ({ chat, liveSearch }) => {
         </div>
       </div>
       <div className="dock">
-        {hasResults && !last.isExample && (
+        {hasResults && !isLoading && !failed && (
           <div className="chips">
-            <button className="btn" onClick={() => sendMessage("something cheaper")}>Something cheaper</button>
-            <button className="btn" onClick={() => setHighestFirst((now) => !now)}>
-              {highestFirst ? "Price: high to low" : "Price: low to high"}
-            </button>
-            <button className="btn" onClick={() => sendMessage("I don't like it")}>Show me others</button>
+            <button className="btn" onClick={() => sendMessage(t.cheaper, "cheaper")}>{t.cheaper}</button>
+            <button className="btn" onClick={() => sendMessage(t.others, "others")}>{t.others}</button>
+            <button className="btn" onClick={() => setRated((now) => !now)}>{rated ? t.byPrice : t.byRating}</button>
           </div>
         )}
-        <AskBar label="Message BuyBuddy" placeholder="Ask a follow-up" onSend={sendMessage} disabled={isLoading} />
+        <AskBar label={t.message} placeholder={t.followUp} onSend={(text) => sendMessage(text)} disabled={isLoading} />
       </div>
     </>
   )
