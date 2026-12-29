@@ -8,6 +8,7 @@ from app.infrastructure.llm.base import LLMProvider
 from app.infrastructure.llm.ollama_provider import OllamaProvider
 from app.infrastructure.llm.deepseek_provider import DeepSeekProvider
 from app.infrastructure.llm.openai_provider import OpenAIProvider
+from app.infrastructure.llm.anthropic_provider import AnthropicProvider
 
 
 def get_llm_provider() -> LLMProvider:
@@ -25,9 +26,11 @@ def get_llm_provider() -> LLMProvider:
         return DeepSeekProvider()
     elif provider_name == "openai":
         return OpenAIProvider()
+    elif provider_name == "anthropic":
+        return AnthropicProvider()
     else:
         raise ValueError(
             f"Unknown LLM provider: {provider_name}. "
-            f"Supported: ollama, deepseek, openai"
+            f"Supported: ollama, deepseek, openai, anthropic"
         )
 

@@ -72,7 +72,7 @@ pip install -r requirements.txt
 SERPER_API_KEY=your_serper_api_key
 
 # LLM Provider (choose one)
-LLM_PROVIDER=ollama  # Options: ollama, deepseek, openai
+LLM_PROVIDER=ollama  # Options: ollama, deepseek, openai, anthropic
 
 # Ollama (if LLM_PROVIDER=ollama)
 OLLAMA_BASE_URL=http://localhost:11434
@@ -80,6 +80,10 @@ OLLAMA_MODEL=qwen2.5:7b
 
 # DeepSeek (if LLM_PROVIDER=deepseek)
 DEEPSEEK_API_KEY=your_deepseek_api_key
+
+# Anthropic (if LLM_PROVIDER=anthropic)
+ANTHROPIC_API_KEY=your_anthropic_api_key
+ANTHROPIC_MODEL=claude-opus-5-6
 
 # OpenAI (if LLM_PROVIDER=openai)
 OPENAI_API_KEY=your_openai_api_key

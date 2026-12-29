@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     deepseek_base_url: str = "https://api.deepseek.com"
     openai_api_key: str = ""
     anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-6"
+    daily_request_limit: int = 200
     
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE),

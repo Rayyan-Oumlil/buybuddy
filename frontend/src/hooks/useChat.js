@@ -2,6 +2,8 @@ import { useState, useCallback } from "react"
 import { toast } from "@/hooks/use-toast"
 import axios from "axios"
 
+import { rememberSession } from "@/lib/ownSessions"
+
 const API_BASE_URL = "/api/v1"
 
 export const useChat = () => {
@@ -39,6 +41,7 @@ export const useChat = () => {
         const data = response.data
 
         if (data.session_id) {
+          rememberSession(data.session_id)
           setSessionId(data.session_id)
         }
 

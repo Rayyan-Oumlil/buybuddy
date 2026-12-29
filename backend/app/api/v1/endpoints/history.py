@@ -21,8 +21,7 @@ async def get_conversation_history(
 ) -> List[Dict[str, Any]]:
     """
     Get conversation history.
-    If session_id is provided, returns conversations for that session.
-    If not, returns all conversations grouped by session.
+    Without a session_id nothing is returned: there is no sign-in, so a full list would show other visitors' chats.
     
     Args:
         session_id: Optional session ID to filter conversations
@@ -33,43 +32,9 @@ async def get_conversation_history(
     """
     print(f"📋 [History] Getting conversations - session_id: {session_id}, limit: {limit}")
     
-    if session_id:
-        conversations = repository.get_conversation_history(session_id, limit)
-        print(f"✅ [History] Found {len(conversations)} conversations for session {session_id}")
-        return conversations
-    else:
-        # Get all conversations (we'll group them in frontend)
-        # Get more to have enough for grouping
-        all_conversations = []
-        try:
-            print(f"🔍 [History] Querying database for all conversations...")
-            # Use timeout to prevent blocking
-            conn = None
-            try:
-                from app.core.database import get_db_connection
-                conn = get_db_connection()
-                cursor = conn.cursor()
-                cursor.execute("""
-                    SELECT * FROM conversations
-                    ORDER BY timestamp DESC
-                    LIMIT ?
-                """, (limit * 2,))  # Get more to have enough after grouping
-                rows = cursor.fetchall()
-                print(f"✅ [History] Database returned {len(rows)} rows")
-                all_conversations = [{key: row[key] for key in row.keys()} for row in rows]
-                conn.commit()
-                print(f"✅ [History] Returning {len(all_conversations)} conversations")
-            finally:
-                if conn:
-                    conn.close()
-        except Exception as e:
-            import traceback
-            print(f"❌ [History] Error querying database: {str(e)}")
-            print(f"❌ [History] Full traceback:")
-            print(traceback.format_exc())
-            # Return empty list instead of raising to prevent blocking
-            return []
-        return all_conversations
+    if not session_id:
+        return []
+    return repository.get_conversation_history(session_id, limit)
 
 
 @router.get("/history/searches")
@@ -87,6 +52,8 @@ async def get_search_history(
     Returns:
         List of search dictionaries
     """
+    if not session_id:
+        return []
     return repository.get_search_history(session_id, limit)
 
 

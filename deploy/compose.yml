@@ -1,0 +1,21 @@
+name: buybuddy
+services:
+  api:
+    build: { context: .., dockerfile: deploy/api.Dockerfile }
+    env_file: ../../app.env
+    environment:
+      DATABASE_DIR: /data
+      DEBUG: "false"
+      PYTHONIOENCODING: utf-8
+    volumes: [data:/data]
+    restart: unless-stopped
+  web:
+    build: { context: .., dockerfile: deploy/web.Dockerfile }
+    container_name: buybuddy-web
+    networks: [default, edge]
+    restart: unless-stopped
+volumes:
+  data:
+networks:
+  edge:
+    external: true

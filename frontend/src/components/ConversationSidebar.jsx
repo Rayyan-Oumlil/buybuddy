@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { toast } from "@/hooks/use-toast"
 import axios from "axios"
+import { ownSessions } from "@/lib/ownSessions"
 
 const API_BASE_URL = "/api/v1"
 
@@ -47,16 +48,13 @@ export const ConversationSidebar = ({
     setIsLoading(true)
     try {
       console.log("🔄 [Sidebar] Loading conversations...")
-      console.log("🔄 [Sidebar] API URL:", `${API_BASE_URL}/history/conversations?limit=50`)
-      const response = await axios.get(`${API_BASE_URL}/history/conversations?limit=50`, {
-        timeout: 10000, // 10 second timeout
-        headers: {
-          'Content-Type': 'application/json',
-        }
-      })
-      console.log("✅ [Sidebar] Response received:", response.status, response.data?.length || 0, "conversations")
-      const data = response.data || []
-      
+      const responses = await Promise.all(
+        ownSessions().map((id) =>
+          axios.get(`${API_BASE_URL}/history/conversations`, { params: { session_id: id }, timeout: 10000 })
+        )
+      )
+      const data = responses.flatMap((response) => response.data || [])
+
       if (!Array.isArray(data)) {
         console.error("❌ [Sidebar] Response is not an array:", data)
         setConversations([])

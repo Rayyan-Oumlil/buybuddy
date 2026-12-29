@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from app.api.v1.router import router as api_router
 from app.core.config import settings
+from app.core.daily_limit import DailyLimit
 import traceback
 
 app = FastAPI(
@@ -71,6 +72,17 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "errors": exc.errors()
         }
     )
+
+daily_limit = DailyLimit(settings.daily_request_limit)
+
+
+@app.middleware("http")
+async def cap_paid_requests(request: Request, call_next):
+    paid = request.method == "POST" and request.url.path.rstrip("/") in ("/api/v1/chat", "/api/v1/search")
+    if paid and not daily_limit.take():
+        return JSONResponse(status_code=429, content={"detail": "This demo reached its daily limit. Try again tomorrow."})
+    return await call_next(request)
+
 
 # CORS configuration
 app.add_middleware(
