@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     deepseek_base_url: str = "https://api.deepseek.com"
     openai_api_key: str = ""
     anthropic_api_key: str = ""
+    claude_code_oauth_token: str = ""
+    claude_model: str = "claude-sonnet-5-6"
     anthropic_model: str = "claude-opus-5-6"
     daily_request_limit: int = 200
 
@@ -51,6 +53,7 @@ class Settings(BaseSettings):
     def live_search(self) -> bool:
         llm_keys = {
             "anthropic": self.anthropic_api_key,
+            "claude": self.claude_code_oauth_token,
             "openai": self.openai_api_key,
             "deepseek": self.deepseek_api_key,
             "ollama": self.ollama_base_url,
