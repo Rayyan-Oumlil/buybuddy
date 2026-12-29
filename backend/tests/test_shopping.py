@@ -29,10 +29,21 @@ class ShoppingTest(unittest.TestCase):
         self.assertEqual({c.kwargs["json"]["q"] for c in post.call_args_list}, {"huawei band 11 under $100", "buy huawei band 11"})
 
     def test_the_same_shop_and_price_is_shown_once(self):
-        shops = [{"shopping": [item("Band black", "$74.99"), item("Band pink", "$74.99"), item("Band", "$74.99", "eBay"), item("Other", "$74.99", ratingCount=9)]}]
-        with fakes([SEARCH, {"keep": [0, 1, 2, 3], "reply": ""}], shops):
+        band = {"price": "$74.99", "ratingCount": 17000}
+        shops = [{"shopping": [
+            item("Band black", **band), item("Band pink", **band), item("Band", shop="eBay", **band),
+            item("Other", "$74.99", ratingCount=9), item("Unrated", "$74.99"), item("Unrated too", "$74.99"),
+        ]}]
+        with fakes([SEARCH, {"keep": [0, 1, 2, 3, 4, 5], "reply": ""}], shops):
             turn = answer("huawei band 11", [])
-        self.assertEqual([p.name for p in turn.products], ["Band black", "Band", "Other"])
+        self.assertEqual([p.name for p in turn.products], ["Band black", "Band", "Other", "Unrated", "Unrated too"])
+
+    def test_others_does_not_repeat_an_offer_under_another_title(self):
+        shown = offer("Band black", "$74.99").model_copy(update={"reviews": 17000})
+        shops = [{"shopping": [item("Band pink", "$74.99", ratingCount=17000), item("Band", "$80")]}]
+        with fakes([{"keep": [0], "reply": ""}], shops):
+            turn = answer("Show me others", [searched(shown)], "others")
+        self.assertEqual([p.price for p in turn.products], ["$80"])
 
     def test_a_vague_message_gets_a_question_and_no_search(self):
         with fakes([{"intent": "reply", "reply": "What kind of gift?"}]) as (_, post):

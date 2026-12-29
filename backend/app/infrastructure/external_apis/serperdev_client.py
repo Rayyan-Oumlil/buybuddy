@@ -67,9 +67,7 @@ def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int
             reviews=item.get("ratingCount"),
             delivery=item.get("delivery"),
         )
-        known = offers.get(offer.listing)
-        if not known or offer.amount < known.amount:
-            offers[offer.listing] = offer
+        offers.setdefault(offer.listing, offer)
     return list(offers.values())
 
 

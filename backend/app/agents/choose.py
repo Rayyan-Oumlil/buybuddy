@@ -42,8 +42,5 @@ def choose(message: str, query: SearchQuery, offers: List[Product]) -> Tuple[Lis
         *lines,
     ])
     choice = Choice.model_validate(get_llm_provider().generate_json(prompt, system_prompt=SYSTEM))
-    kept = {}
-    for offer in (offers[n] for n in choice.keep if 0 <= n < len(offers)):
-        # One item in several colours is listed several times, with the same reviews.
-        kept.setdefault((offer.platform, offer.amount, offer.reviews), offer)
+    kept = {n: offers[n] for n in choice.keep if 0 <= n < len(offers)}
     return sorted(kept.values(), key=lambda offer: offer.amount)[:SHOWN], choice.reply.replace("**", "").strip()

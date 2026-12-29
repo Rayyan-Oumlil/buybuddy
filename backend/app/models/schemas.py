@@ -32,8 +32,9 @@ class Product(BaseModel):
 
     @property
     def listing(self) -> tuple:
-        """Google gives the same listing a new link on every search, so links cannot identify it."""
-        return self.name.lower(), self.platform.lower()
+        """What makes two results the same offer. Links change on every search, and one item is listed
+        once per colour under different titles, but those share their shop, price and reviews."""
+        return self.platform.lower(), self.amount, self.reviews or self.name.lower()
 
 
 class SearchQuery(BaseModel):
