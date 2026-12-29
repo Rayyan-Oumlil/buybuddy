@@ -43,10 +43,12 @@ class Understanding(BaseModel):
 
 def understand(message: str, past: List[Turn]) -> Understanding:
     current = next((turn for turn in reversed(past) if turn.products), None)
-    lines = [f"Earlier: {turn.message}" for turn in past[-4:]]
+    lines = []
+    for turn in past[-4:]:
+        lines.append(f"Earlier: {turn.message}")
+        lines += [f"Shown: {p.name} | {p.price} | {p.platform} | rating {p.rating} from {p.reviews} reviews" for p in turn.products]
     if current:
         lines.append(f"Current search: {current.query.model_dump_json()}")
-        lines += [f"Shown: {p.name} | {p.price} | {p.platform} | rating {p.rating} from {p.reviews} reviews" for p in current.products]
     prompt = "\n".join([*lines, f"New message: {message}"])
     result = Understanding.model_validate(get_llm_provider().generate_json(prompt, system_prompt=SYSTEM))
     if result.intent in ("cheaper", "others") and not current:

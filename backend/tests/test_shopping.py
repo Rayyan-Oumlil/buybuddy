@@ -90,6 +90,13 @@ class ShoppingTest(unittest.TestCase):
         self.assertIn("Band blue", model.call_args.args[0])
         self.assertIn("huawei band 11", model.call_args.args[0])
 
+    def test_the_model_sees_every_offer_still_on_the_page(self):
+        past = [searched(offer("Band blue", "$74.99")), searched(offer("Band pink", "$64.99"))]
+        with fakes([{"intent": "reply", "reply": "The blue one."}]) as (model, _):
+            answer("which is best rated?", past)
+        prompt = model.call_args.args[0]
+        self.assertLess(prompt.index("Band blue"), prompt.index("Band pink"))
+
     def test_numbers_outside_the_list_are_ignored(self):
         with fakes([SEARCH, {"keep": [0, 7, -1], "reply": ""}], [{"shopping": [item("Band", "$50")]}]):
             self.assertEqual(len(answer("huawei band 11", []).products), 1)
