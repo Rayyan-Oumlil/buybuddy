@@ -34,10 +34,12 @@ def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int
     One search shows only part of what Google knows, and the best price is often in the other part.
     So the product is searched in two wordings at the same time and the results are merged.
     """
+    french = query.language == "fr"
     ceiling = below or query.max_price
+    wanted = query.text + ((" usagé" if french else " used") if query.condition == "used" else "")
     texts = [
-        query.text + (f" under ${ceiling:.0f}" if ceiling else ""),
-        f"{'acheter' if query.language == 'fr' else 'buy'} {query.text}",
+        wanted + (f" under ${ceiling:.0f}" if ceiling else ""),
+        f"{'acheter' if french else 'buy'} {wanted}",
     ]
     asked = {"num": 40, "page": page, "gl": query.country, "hl": query.language}
     with ThreadPoolExecutor(len(texts)) as pool:
@@ -47,11 +49,7 @@ def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int
     for item in items:
         price = str(item.get("price") or "").removesuffix(" now")
         value = amount(price)
-        if not value or not item.get("title"):
-            continue
-        if (below and value >= below) or (query.max_price and value > query.max_price):
-            continue
-        if query.min_price and value < query.min_price:
+        if not value or not item.get("title") or not query.allows(value, below):
             continue
         shop = item.get("source") or ""
         # Google often lists an offer without any link: a search for that exact item stands in for it.

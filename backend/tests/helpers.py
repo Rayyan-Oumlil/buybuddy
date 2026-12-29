@@ -29,7 +29,7 @@ def fakes(model=(), shops=()):
     llm.generate_json.side_effect = list(model)
 
     def serper(url, json, **_):
-        page = shops[json.get("page", 1) - 1]
+        page = shops[json.get("page", 1) - 1] if shops else EMPTY
         plain, buy = page if isinstance(page, tuple) else (page, EMPTY)
         return Mock(json=Mock(return_value=buy if json["q"].startswith(("buy ", "acheter ")) else plain))
 

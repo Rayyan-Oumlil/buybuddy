@@ -1,11 +1,14 @@
 """understand -> search -> choose, as a LangGraph graph. A plain reply ends after the first step."""
 
+import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.choose import choose
 from app.agents.understand import understand
+from app.infrastructure.conversations import recent_offers
 from app.infrastructure.external_apis.serperdev_client import shopping_offers
 from app.models.schemas import Action, Product, SearchQuery, Turn
 
@@ -26,7 +29,10 @@ NOTHING = {
 class State(TypedDict, total=False):
     message: str
     past: List[Turn]
+    action: Optional[Action]
+    language: str
     intent: str
+    early: List[Product]
     query: Optional[SearchQuery]
     offers: List[Product]
     reply: str
@@ -36,25 +42,61 @@ def _last_search(past: List[Turn]) -> Turn:
     return next(turn for turn in reversed(past) if turn.products)
 
 
+def _words(text: str) -> List[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+def _guess(message: str, language: str) -> Optional[SearchQuery]:
+    """What a short opening message most likely searches for. One word is often a greeting or too vague,
+    and long messages are worded too loosely for a shop search."""
+    return SearchQuery(text=message, language=language) if 2 <= len(_words(message)) <= 8 else None
+
+
+def _guessed_right(guess: SearchQuery, query: SearchQuery) -> bool:
+    same_place = (guess.country, guess.language, guess.condition) == (query.country, query.language, query.condition)
+    return same_place and set(_words(query.text)) <= set(_words(guess.text))
+
+
+def _merged(*lists: List[Product]) -> List[Product]:
+    offers = {}
+    for offer in (offer for found in lists for offer in found):
+        offers.setdefault(offer.listing, offer)
+    return list(offers.values())
+
+
 def understand_node(state: State) -> State:
-    if state.get("intent"):  # a follow-up button already said what it wants
-        return {"query": _last_search(state["past"]).query}
-    result = understand(state["message"], state["past"])
-    if result.intent == "reply":
-        return {"intent": "reply", "reply": result.reply}
-    query = result.query if result.intent == "search" else _last_search(state["past"]).query
-    return {"intent": result.intent, "query": query}
+    message, past, action = state["message"], state["past"], state["action"]
+    if action:  # a follow-up button already said what it wants
+        query = _last_search(past).query
+        if action in ("new", "used"):
+            return {"intent": "search", "query": query.model_copy(update={"condition": action})}
+        return {"intent": action, "query": query}
+
+    # The shops are searched while the model still reads the message: when the guess is right, that wait is gone.
+    guess = None if past else _guess(message, state["language"])
+    with ThreadPoolExecutor(1) as pool:
+        early = pool.submit(shopping_offers, guess) if guess else None
+        result = understand(message, past)
+        if result.intent == "reply":
+            return {"intent": "reply", "reply": result.reply}
+        query = result.query if result.intent == "search" else _last_search(past).query
+        found = early.result() if early and _guessed_right(guess, query) else []
+    return {"intent": result.intent, "query": query, "early": [o for o in found if query.allows(o.amount)]}
 
 
 def search_node(state: State) -> State:
     query, past = state["query"], state["past"]
-    if state["intent"] == "cheaper":
-        return {"offers": shopping_offers(query, below=_last_search(past).products[0].amount)}
+    known = recent_offers(query)
     if state["intent"] == "search":
-        return {"offers": shopping_offers(query)}
+        found = state.get("early") or shopping_offers(query)
+        return {"offers": _merged([o for o in known if query.allows(o.amount)], found)}
+    if state["intent"] == "cheaper":
+        below = _last_search(past).products[0].amount
+        return {"offers": _merged([o for o in known if query.allows(o.amount, below)], shopping_offers(query, below=below))}
     seen = {offer.listing for turn in past for offer in turn.products}
     for page in (1, 2):
-        fresh = [offer for offer in shopping_offers(query, page=page) if offer.listing not in seen]
+        found = _merged([o for o in known if query.allows(o.amount)], shopping_offers(query, page=page))
+        fresh = [offer for offer in found if offer.listing not in seen]
         if fresh:
             break
     return {"offers": fresh}
@@ -85,7 +127,7 @@ def _build():
 _graph = _build()
 
 
-def answer(message: str, past: List[Turn], action: Optional[Action] = None) -> Turn:
+def answer(message: str, past: List[Turn], action: Optional[Action] = None, language: str = "en") -> Turn:
     known = action if any(turn.products for turn in past) else None
-    result = _graph.invoke({"message": message, "past": past, "intent": known or ""})
+    result = _graph.invoke({"message": message, "past": past, "action": known, "language": language})
     return Turn(message=message, reply=result["reply"], query=result.get("query"), products=result.get("offers", []))

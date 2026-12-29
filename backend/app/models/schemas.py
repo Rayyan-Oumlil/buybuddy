@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-Action = Literal["cheaper", "others"]
+Action = Literal["cheaper", "others", "new", "used"]
 
 
 def amount(price: Optional[str]) -> Optional[float]:
@@ -29,6 +29,7 @@ class Product(BaseModel):
     rating: Optional[float] = None
     reviews: Optional[int] = None
     delivery: Optional[str] = None
+    pick: bool = Field(False, description="The offer the reply recommends")
 
     @property
     def listing(self) -> tuple:
@@ -44,6 +45,15 @@ class SearchQuery(BaseModel):
     max_price: Optional[float] = None
     country: str = Field("ca", pattern="^[a-z]{2}$")
     language: str = Field("en", pattern="^[a-z]{2}$")
+    condition: Optional[Literal["new", "used"]] = None
+
+    def allows(self, price: float, below: Optional[float] = None) -> bool:
+        """Inside the budget, and strictly under `below` when that is given."""
+        return (
+            price >= (self.min_price or 0)
+            and (not self.max_price or price <= self.max_price)
+            and (not below or price < below)
+        )
 
 
 class Turn(BaseModel):
@@ -59,6 +69,7 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=500)
     session_id: Optional[UUID] = None
     action: Optional[Action] = Field(None, description="Set by the follow-up buttons, so nothing has to be guessed")
+    language: Literal["en", "fr"] = Field("en", description="Language of the interface")
 
     @field_validator("message")
     @classmethod

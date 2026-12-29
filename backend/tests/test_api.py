@@ -5,6 +5,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 import main
+from app.api.v1 import access
 from app.api.v1.endpoints import chat
 from app.core.config import settings
 from app.core.database import get_db
@@ -107,7 +108,7 @@ class ApiTest(unittest.TestCase):
             self.assertFalse(self.client.get("/api/v1/health").json()["live_search"])
         with patch.object(chat.daily, "limit", 0):
             self.assertEqual(ask(), (429, "daily_limit"))
-        with patch.object(chat.per_minute, "limit", 0):
+        with patch.object(access.per_minute, "limit", 0):
             self.assertEqual(ask(), (429, "slow_down"))
 
 

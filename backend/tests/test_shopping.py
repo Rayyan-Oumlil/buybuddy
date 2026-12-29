@@ -1,5 +1,8 @@
 import unittest
+from uuid import uuid4
 
+from app.core.database import get_db, init_database
+from app.infrastructure import conversations
 from app.models.schemas import amount
 from app.workflows.shopping import answer
 from tests.helpers import EMPTY, fakes, item, offer, searched
@@ -9,6 +12,11 @@ SEARCH = {"intent": "search", "query": QUERY}
 
 
 class ShoppingTest(unittest.TestCase):
+    def setUp(self):
+        init_database()
+        with get_db() as conn:  # each test starts without prices remembered from another one
+            conn.execute("DELETE FROM conversations")
+
     def test_a_strap_is_never_the_best_price(self):
         shops = [{"shopping": [item("Huawei Band 11 strap", "$9.38"), item("Huawei Band 11", "$78.99"), item("Huawei Band 11", "$74.99", "Walmart.ca")]}]
         with fakes([SEARCH, {"keep": [1, 2], "reply": "Walmart is lowest."}], shops):
@@ -26,7 +34,60 @@ class ShoppingTest(unittest.TestCase):
         with fakes([SEARCH, {"keep": [0, 1], "reply": ""}], shops) as (_, post):
             turn = answer("huawei band 11", [])
         self.assertEqual([p.price for p in turn.products], ["$57.99", "$74.99"])
-        self.assertEqual({c.kwargs["json"]["q"] for c in post.call_args_list}, {"huawei band 11 under $100", "buy huawei band 11"})
+        self.assertEqual({c.kwargs["json"]["q"] for c in post.call_args_list}, {"huawei band 11", "buy huawei band 11"})
+
+    def test_the_early_search_still_respects_the_budget_that_was_understood(self):
+        shops = [{"shopping": [item("Band", "$120"), item("Band", "$90", "eBay")]}]
+        with fakes([SEARCH, {"keep": [0], "reply": ""}], shops) as (_, post):
+            turn = answer("huawei band 11 max 100", [])
+        self.assertEqual(([p.price for p in turn.products], post.call_count), (["$90"], 2))
+
+    def test_a_wrong_guess_is_searched_again_properly(self):
+        for query in ({"text": "huawei band 11", "country": "fr"}, {"text": "huawei band 11", "language": "fr"},
+                      {"text": "huawei band 11", "condition": "used"}, {"text": "xiaomi band 9"}):
+            with fakes([{"intent": "search", "query": query}, {"keep": [0], "reply": ""}], [{"shopping": [item("Band", "$50")]}]) as (_, post):
+                answer("huawei band 11", [])
+            self.assertEqual(post.call_count, 4, query)
+
+    def test_only_a_short_opening_message_is_searched_early(self):
+        for message, past in (("hello", []), ("a " * 9, []), ("is it waterproof", [searched(offer("Band", "$74.99"))])):
+            with fakes([{"intent": "reply", "reply": "Hi"}]) as (_, post):
+                answer(message, past)
+            self.assertEqual(post.call_count, 0, message)
+
+    def test_a_low_price_found_earlier_is_not_lost(self):
+        conversations.save(str(uuid4()), searched(offer("Band", "$57.99", "Best Buy"), text="Huawei Band 11"))
+        shops = [{"shopping": [item("Band", "$74.99")]}]
+        with fakes([SEARCH, {"keep": [0, 1], "reply": ""}], shops):
+            self.assertEqual([p.price for p in answer("huawei band 11", []).products], ["$57.99", "$74.99"])
+        with fakes([{"keep": [0], "reply": ""}], shops):
+            cheaper = answer("cheaper", [searched(offer("Band", "$74.99"))], "cheaper")
+        self.assertEqual([p.price for p in cheaper.products], ["$57.99"])
+
+    def test_old_prices_and_other_products_are_not_reused(self):
+        conversations.save(str(uuid4()), searched(offer("Pro", "$50"), text="huawei band 11 pro"))
+        old = conversations.save(str(uuid4()), searched(offer("Band", "$57.99")))
+        with get_db() as conn:
+            conn.execute("UPDATE conversations SET timestamp = datetime('now', '-7 hours') WHERE id = ?", (old,))
+        with fakes([SEARCH, {"keep": [0, 1, 2], "reply": ""}], [{"shopping": [item("Band", "$74.99")]}]):
+            self.assertEqual([p.price for p in answer("huawei band 11", []).products], ["$74.99"])
+
+    def test_the_offer_the_reply_recommends_is_marked(self):
+        shops = [{"shopping": [item("Cheap", "$20"), item("Good", "$30")]}]
+        with fakes([SEARCH, {"keep": [0, 1], "pick": 1, "reply": "Take Good."}], shops):
+            turn = answer("huawei band 11", [])
+        self.assertEqual([(p.name, p.pick) for p in turn.products], [("Cheap", False), ("Good", True)])
+
+    def test_the_used_button_searches_used_and_later_buttons_keep_it(self):
+        past = [searched(offer("Band", "$74.99"))]
+        with fakes([{"keep": [0], "reply": ""}], [{"shopping": [item("Band used", "$40")]}]) as (model, post):
+            turn = answer("Used only", past, "used")
+        self.assertIn("huawei band 11 used", {c.kwargs["json"]["q"] for c in post.call_args_list})
+        self.assertIn('"condition":"used"', model.call_args.args[0])
+        self.assertEqual(turn.query.condition, "used")
+        with fakes([{"keep": [0], "reply": ""}], [{"shopping": [item("Band used", "$30", "eBay")]}]) as (_, post):
+            answer("cheaper", [*past, turn], "cheaper")
+        self.assertIn("buy huawei band 11 used", {c.kwargs["json"]["q"] for c in post.call_args_list})
 
     def test_the_same_shop_and_price_is_shown_once(self):
         band = {"price": "$74.99", "ratingCount": 17000}

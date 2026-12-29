@@ -52,16 +52,29 @@ def recent_answer(message: str) -> Optional[Turn]:
     return _turn(row) if row else None
 
 
-def set_link(session_id: str, turn_id: int, products: List[Product]) -> None:
+def recent_offers(query: SearchQuery) -> List[Product]:
+    """Offers already checked for the same product in the last hours. Google shows different ones each time,
+    so a low price found earlier would otherwise be lost."""
     with get_db() as conn:
-        conn.execute(
-            "UPDATE conversations SET products = ? WHERE session_id = ? AND id = ?",
-            (_dump(products), session_id, turn_id),
-        )
+        rows = conn.execute(
+            "SELECT products FROM conversations WHERE products NOT IN ('', '[]') AND timestamp > datetime('now', '-6 hours')"
+            " AND json_extract(structured_query, '$.text') = ? COLLATE NOCASE"
+            " AND json_extract(structured_query, '$.country') = ? AND json_extract(structured_query, '$.language') = ?"
+            " AND json_extract(structured_query, '$.condition') IS ? ORDER BY id DESC LIMIT 10",
+            (query.text, query.country, query.language, query.condition),
+        ).fetchall()
+    return [Product(**{**offer, "pick": False}) for row in rows for offer in json.loads(row["products"])]
+
+
+def set_link(turn_id: int, products: List[Product]) -> None:
+    with get_db() as conn:
+        conn.execute("UPDATE conversations SET products = ? WHERE id = ?", (_dump(products), turn_id))
 
 
 def summaries(session_ids: List[str]) -> List[Dict[str, Any]]:
     """Title, date and cheapest offer of each search, in the order asked."""
+    if not session_ids:
+        return []
     marks = ",".join("?" * len(session_ids))
     with get_db() as conn:
         rows = conn.execute(
@@ -88,6 +101,6 @@ def rename(session_id: str, title: str) -> bool:
 
 def delete(session_id: str) -> None:
     with get_db() as conn:
-        for table in ("conversations", "searches"):
+        for table in ("conversations", "searches", "shares", "owners"):
             if conn.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (table,)).fetchone():
                 conn.execute(f"DELETE FROM {table} WHERE session_id = ?", (session_id,))

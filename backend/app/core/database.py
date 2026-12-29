@@ -37,5 +37,25 @@ def init_database():
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(conversations)")}
         if "products" not in columns:
             conn.execute("ALTER TABLE conversations ADD COLUMN products TEXT")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                recovery_hash TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.execute("CREATE TABLE IF NOT EXISTS logins (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at DATETIME NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS owners (session_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS shares (
+                id TEXT PRIMARY KEY,
+                session_id TEXT NOT NULL,
+                last_turn INTEGER NOT NULL,
+                UNIQUE (session_id, last_turn)
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_owners_user ON owners(user_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_conversations_session ON conversations(session_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_conversations_message ON conversations(user_message)")
