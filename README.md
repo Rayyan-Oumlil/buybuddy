@@ -19,6 +19,8 @@ The shops and prices in these pictures are made-up examples.
 - 💬 **Follow-ups**: "something cheaper", "show me others", a new colour or budget, or a question about the offers shown
 - 🛍️ **Links to the shop's own page** when it can be identified, otherwise to the Google Shopping offer
 - 🏷️ **"Our pick"** next to the best price, and one-tap **new only / used only**
+- ❤️ **Saved offers** in your account, kept even when their search is deleted
+- 🧾 **Price with tax** for any Canadian province, and a note when a price is lower or higher than usual
 - 🔗 **Share a search** by a read-only link, frozen as it was
 - 👤 **Optional accounts**: the same searches on every device, no email sent, recovery code instead of a reset link
 - 🌍 **English and French interface**, desktop and phone
@@ -139,6 +141,8 @@ Once the backend is running, visit:
 - `GET /api/v1/history?ids=` - Titles of the given sessions; `GET`, `PATCH` and `DELETE /api/v1/history/{session}` for one
 - `POST /api/v1/history/{session}/share` - A read-only link; `GET /api/v1/shared/{id}` reads it
 - `/api/v1/account` - Who is signed in; `POST` to create, and `/sign-in`, `/sign-out`, `/recover`, `/password`, `/delete`
+- `GET /api/v1/saved` - Saved offers; `POST` on an offer's shop link plus `/save` keeps it, `DELETE /api/v1/saved/{id}` removes it
+- `GET /api/v1/account/google` - Sign in with Google, offered when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set (redirect address: `PUBLIC_URL` + `/api/v1/account/google/callback`)
 - `GET /api/v1/health` - Health check
 
 ## 🧪 Testing
