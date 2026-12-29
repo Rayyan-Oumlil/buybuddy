@@ -14,40 +14,36 @@ The shops and prices in these pictures are made-up examples.
 
 ## ✨ Features
 
-- 🤖 **AI-Powered Query Understanding**: Natural language processing to understand user shopping intent
-- 🔍 **Intelligent Product Research**: Multi-source product search with price comparison
-- 💬 **Conversational Interface**: Chat-based interaction for seamless shopping assistance
-- 🔄 **Multi-LLM Support**: Flexible LLM provider system (Ollama, DeepSeek, OpenAI)
-- 🎯 **Workflow-Based Architecture**: LangGraph-powered state management for complex shopping workflows
+- 🔍 **Plain-language search** in English or French: a product, a budget, a condition, a country
+- ✅ **Offers are checked before they are shown**: straps, cases, wrong models, phone-plan prices and shops that ship from abroad are left out, so "best price" is the product itself
+- 💬 **Follow-ups**: "something cheaper", "show me others", a new colour or budget, or a question about the offers shown
+- 🛍️ **Links to the shop's own page** when it can be identified, otherwise to the Google Shopping offer
+- 🌍 **English and French interface**, desktop and phone
+
+## 🧠 How it works
+
+A LangGraph workflow with three steps:
+
+1. **Understand** (LLM): is it a search, "cheaper", "others", or something to simply answer?
+2. **Search**: Google Shopping through serper.dev, filtered to the budget
+3. **Choose** (LLM): keep the offers that really are the product, and say how they differ
+
+The follow-up buttons skip step 1. Offers are saved with each answer, so a reload shows exactly what was shown, and a repeated opening question is answered from the last six hours.
 
 ## 🚀 Tech Stack
 
-- **Backend**: FastAPI (Python)
+- **Backend**: FastAPI, LangGraph, SQLite
 - **Frontend**: React + Vite
-- **API de recherche**: SerperDev (products with prices)
-- **LLM**: Multi-provider support (Ollama, DeepSeek, OpenAI) - easily swappable
-- **Agents**: Query Understanding + Product Researcher + Price Comparator + Conversation Handler
-- **Workflow Engine**: LangGraph for state management
-
-## 📋 Project Status
-
-- ✅ Backend FastAPI functional
-- ✅ SerperDev API configured and tested
-- ✅ Query Understanding Agent (understands user queries)
-- ✅ Product Researcher Agent (intelligent product search)
-- ✅ Price Comparator Agent
-- ✅ Conversation Handler Agent
-- ✅ Frontend React interface
-- ✅ LangGraph workflow implementation
+- **LLM**: Claude (API or subscription token), OpenAI, DeepSeek or Ollama
 
 ## 🏃 Quick Start
 
 ### Prerequisites
 
-- Python 3.8+
-- Node.js 18+
+- Python 3.12+
+- Node.js 22+
 - An API key from [SerperDev](https://serper.dev/)
-- (Optional) An LLM provider API key (Ollama, DeepSeek, or OpenAI)
+- An LLM: Ollama locally, or a key for Claude, OpenAI or DeepSeek
 
 ### Backend Setup
 
@@ -78,7 +74,7 @@ pip install -r requirements.txt
 SERPER_API_KEY=your_serper_api_key
 
 # LLM Provider (choose one)
-LLM_PROVIDER=ollama  # Options: ollama, deepseek, openai, anthropic
+LLM_PROVIDER=ollama  # Options: ollama, deepseek, openai, anthropic, claude
 
 # Ollama (if LLM_PROVIDER=ollama)
 OLLAMA_BASE_URL=http://localhost:11434
@@ -93,6 +89,10 @@ ANTHROPIC_MODEL=claude-opus-5-6
 
 # OpenAI (if LLM_PROVIDER=openai)
 OPENAI_API_KEY=your_openai_api_key
+
+# Limits (optional)
+DAILY_REQUEST_LIMIT=200
+VISITOR_MINUTE_LIMIT=10
 ```
 
 5. Start the backend server:
@@ -119,7 +119,7 @@ npm install
 npm run dev
 ```
 
-The frontend will be available at `http://localhost:5173`
+The frontend will be available at `http://localhost:3000`
 
 ## 📚 API Documentation
 
@@ -129,51 +129,35 @@ Once the backend is running, visit:
 
 ### Main Endpoints
 
-- `POST /api/v1/chat` - Chat with the shopping agent
-- `POST /api/v1/search` - Direct product search
+- `POST /api/v1/chat` - Ask for a product, or follow up with the returned `session_id`
+- `GET /api/v1/go/{session}/{turn}/{offer}` - Redirect to the shop
+- `GET /api/v1/history?ids=` - Titles of the given sessions; `GET`, `PATCH` and `DELETE /api/v1/history/{session}` for one
 - `GET /api/v1/health` - Health check
 
 ## 🧪 Testing
 
-### Test Product Search
-```powershell
-# Windows PowerShell
-Invoke-RestMethod -Uri "http://localhost:8000/api/v1/search" -Method POST -Headers @{"Content-Type"="application/json"} -Body '{"query":"laptop gaming"}'
-```
-
 ```bash
-# macOS/Linux
-curl -X POST "http://localhost:8000/api/v1/search" \
-  -H "Content-Type: application/json" \
-  -d '{"query":"laptop gaming"}'
-```
-
-### Test Chat Interface
-```powershell
-# Windows PowerShell
-Invoke-RestMethod -Uri "http://localhost:8000/api/v1/chat" -Method POST -Headers @{"Content-Type"="application/json"} -Body '{"message":"I want a gaming laptop under $1500"}'
+cd backend && python -m unittest discover -s tests -t .
+cd frontend && npm test
 ```
 
 ## 🏗️ Architecture
 
-The project follows a clean architecture pattern:
-
 ```
 backend/
 ├── app/
-│   ├── agents/          # AI agents (query understanding, product research, etc.)
+│   ├── agents/          # understand.py and choose.py, the two LLM steps
+│   ├── workflows/       # shopping.py, the LangGraph workflow
+│   ├── infrastructure/  # Shop search, saved conversations, LLM providers
 │   ├── api/             # FastAPI routes
-│   ├── core/            # Configuration and database
-│   ├── infrastructure/  # External APIs and LLM providers
-│   ├── models/          # Data models and schemas
-│   └── workflows/       # LangGraph workflows
-└── main.py              # Application entry point
+│   ├── core/            # Settings, database, quotas
+│   └── models/          # Data models
+└── main.py
 
-frontend/
-├── src/
-│   ├── components/      # React components
-│   ├── hooks/           # Custom React hooks
-│   └── App.jsx          # Main application component
+frontend/src/
+├── components/          # React components
+├── hooks/               # Conversation, history and routing
+└── lib/                 # Texts in both languages, API calls, price formatting
 ```
 
 ## 🔧 Configuration
@@ -181,6 +165,7 @@ frontend/
 **Switching LLM Providers**: Simply change the `LLM_PROVIDER` value in your `.env` file. No code changes required!
 
 Supported providers:
+- **Claude**: `anthropic` with an API key, or `claude` with a subscription token for private use
 - **Ollama**: Local LLM deployment (free, requires local setup)
 - **DeepSeek**: Cloud-based LLM (cost-effective)
 - **OpenAI**: GPT models (premium quality)
