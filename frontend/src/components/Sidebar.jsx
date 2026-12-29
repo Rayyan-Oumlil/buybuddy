@@ -3,7 +3,7 @@ import { CircleUser, Pencil, Plus, Trash2 } from "lucide-react"
 import { switchLanguage, t } from "@/lib/text"
 import { Logo } from "./Logo"
 
-export const Sidebar = ({ className = "side", history, currentId, email, onAccount, onHome, onNew, onOpen, onAll, onRename, onDelete }) => (
+export const Sidebar = ({ className = "side", history, currentId, email, onAccount, onHome, onNew, onOpen, onAll, onSaved, onRename, onDelete }) => (
   <aside className={className}>
     <Logo onClick={onHome} />
     <button className="btn new" onClick={onNew}>
@@ -31,6 +31,7 @@ export const Sidebar = ({ className = "side", history, currentId, email, onAccou
       ))}
     </div>
     <button className="btn new" style={{ border: 0, margin: 0 }} onClick={onAll}>{t.allSearches}</button>
+    <button className="btn new" style={{ border: 0, margin: 0 }} onClick={onSaved}>{t.savedOffers}</button>
     <button className="btn new" style={{ border: 0, margin: 0 }} onClick={switchLanguage}>{t.other}</button>
     {email !== undefined && (
       <button className="btn new" style={{ border: 0, margin: 0 }} onClick={onAccount} title={email ?? undefined}>

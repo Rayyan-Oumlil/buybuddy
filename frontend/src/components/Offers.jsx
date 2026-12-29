@@ -1,12 +1,20 @@
 import { ArrowUpRight } from "lucide-react"
 
-import { formatLike, safeLink, shortNumber } from "@/lib/format"
+import { compareWithUsual, formatLike, safeLink, shortNumber } from "@/lib/format"
 import { language, t } from "@/lib/text"
+import { Heart } from "./Heart"
 import { ProductPicture } from "./ProductPicture"
+import { TaxPicker, WithTax } from "./Taxes"
 
-export const PriceLine = ({ summary, isExample }) => {
+export const UsualPrice = ({ best, usual }) => {
+  const level = compareWithUsual(best.amount, usual)
+  if (!level) return null
+  return <p className={level === "low" ? "deal" : "ex"} style={{ fontSize: 13 }}>{t.usual[level](formatLike(usual, best.price))}</p>
+}
+
+export const PriceLine = ({ summary, isExample, country }) => {
   const { offers, highest, marks } = summary
-  if (marks.length === 0) return null
+  if (marks.length === 0) return country === "ca" ? <TaxPicker /> : null
   const lowest = offers[0].price
   return (
     <div className="card" style={{ padding: "16px 18px", gap: 10 }}>
@@ -23,6 +31,7 @@ export const PriceLine = ({ summary, isExample }) => {
         <b className="g">{lowest} {t.cheapest}</b>
         <span className="m">{highest} {t.highest}</span>
       </div>
+      {country === "ca" && <TaxPicker />}
     </div>
   )
 }
@@ -40,7 +49,7 @@ const About = ({ offer, size }) => (
   </div>
 )
 
-export const BestOffer = ({ offer, art, action }) => {
+export const BestOffer = ({ offer, art, action, country }) => {
   const link = safeLink(offer.link)
   return (
     <div className="best">
@@ -48,15 +57,19 @@ export const BestOffer = ({ offer, art, action }) => {
         <ProductPicture image={offer.image} art={art} size={112} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <span className="deal">{t.best}</span>
           {offer.pick && <span className="deal ours">{t.pick}</span>}
+          <Heart offer={offer} />
         </span>
         <b className="name" style={{ fontSize: 19 }}>{offer.name}</b>
         <About offer={offer} size={14} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start", paddingRight: 6 }}>
-        <b className="d" style={{ fontSize: 36, whiteSpace: "nowrap" }}>{offer.price}</b>
+        <div>
+          <b className="d" style={{ fontSize: 36, whiteSpace: "nowrap" }}>{offer.price}</b>
+          <WithTax offer={offer} country={country} />
+        </div>
         {action ??
           (link && (
             <a className="btn go" href={link} target="_blank" rel="noopener">
@@ -69,7 +82,7 @@ export const BestOffer = ({ offer, art, action }) => {
   )
 }
 
-export const OfferList = ({ offers, lowest, art }) => {
+export const OfferList = ({ offers, lowest, art, country }) => {
   if (offers.length === 0) return null
   return (
     <div className="list">
@@ -86,18 +99,20 @@ export const OfferList = ({ offers, lowest, art }) => {
               <b className="name" style={{ fontSize: 14 }}>{offer.name}</b>
               <About offer={offer} size={13} />
             </div>
-            <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+            <div className="cost">
               <b>{offer.price}</b>
               {extra > 0 && <div className="m" style={{ fontSize: 12 }}>+{formatLike(extra, lowest.price)}</div>}
+              <WithTax offer={offer} country={country} />
             </div>
-            {link ? (
-              <a className="btn" href={link} target="_blank" rel="noopener" aria-label={t.viewOffer(offer.name, offer.platform)}>
-                <span className="word">{t.view}</span>
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
-            ) : (
-              <span />
-            )}
+            <div className="acts">
+              <Heart offer={offer} />
+              {link && (
+                <a className="btn" href={link} target="_blank" rel="noopener" aria-label={t.viewOffer(offer.name, offer.platform)}>
+                  <span className="word">{t.view}</span>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </a>
+              )}
+            </div>
           </div>
         )
       })}

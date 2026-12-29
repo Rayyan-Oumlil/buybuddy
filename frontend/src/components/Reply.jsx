@@ -2,7 +2,7 @@ import { byRating, summarize } from "@/lib/format"
 import { EXAMPLES } from "@/lib/exampleResult"
 import { t } from "@/lib/text"
 import { Tag } from "./Logo"
-import { BestOffer, OfferList, PriceLine } from "./Offers"
+import { BestOffer, OfferList, PriceLine, UsualPrice } from "./Offers"
 
 const ExampleChips = ({ onExample }) => (
   <div className="chips" style={{ justifyContent: "flex-start" }}>
@@ -49,9 +49,10 @@ export const Reply = ({ message, question, rated, onRetry, onExample }) => {
       )}
       {best && (
         <>
-          <PriceLine summary={summary} isExample={message.isExample} />
-          <BestOffer offer={best} art={art} />
-          <OfferList offers={rest} lowest={best} art={art} />
+          <PriceLine summary={summary} isExample={message.isExample} country={message.country} />
+          <UsualPrice best={best} usual={message.usual} />
+          <BestOffer offer={best} art={art} country={message.country} />
+          <OfferList offers={rest} lowest={best} art={art} country={message.country} />
           {!message.isExample && <p className="m" style={{ fontSize: 13 }}>{t.checkPrice}</p>}
         </>
       )}

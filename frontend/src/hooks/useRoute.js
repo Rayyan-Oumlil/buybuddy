@@ -9,8 +9,9 @@ export const useRoute = () => {
     return () => window.removeEventListener("popstate", sync)
   }, [])
 
-  const go = useCallback((next) => {
-    if (next !== window.location.pathname) window.history.pushState(null, "", next)
+  const go = useCallback((next, { replace = false } = {}) => {
+    if (replace) window.history.replaceState(null, "", next)
+    else if (next !== window.location.pathname) window.history.pushState(null, "", next)
     setPath(next)
     window.scrollTo(0, 0)
   }, [])

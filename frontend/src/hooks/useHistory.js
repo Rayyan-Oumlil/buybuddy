@@ -1,17 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { api } from "@/lib/api"
+import { day } from "@/lib/day"
 import { forgetSession, ownSessions } from "@/lib/ownSessions"
-import { language, t } from "@/lib/text"
-
-const when = (value) => {
-  const date = new Date(value)
-  const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  const days = Math.round((midnight(new Date()) - midnight(date)) / 86400000)
-  if (days === 0) return t.today
-  if (days === 1) return t.yesterday
-  return date.toLocaleDateString(`${language}-CA`, { month: "short", day: "numeric" })
-}
 
 // The searches of the account, or without one, those this browser made. "changed" grows when there is a new answer.
 export const useHistory = (changed, email) => {
@@ -23,7 +14,7 @@ export const useHistory = (changed, email) => {
     const ids = ownSessions()
     try {
       const found = email || ids.length ? await api("/history", { params: email ? undefined : { ids: ids.join(",") } }) : []
-      setItems(found.map((item) => ({ ...item, when: when(item.at) })))
+      setItems(found.map((item) => ({ ...item, when: day(item.at) })))
       setFailed(false)
     } catch (error) {
       console.error("Error loading history:", error)

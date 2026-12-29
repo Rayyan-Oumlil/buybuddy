@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { byRating, formatLike, safeLink, shortNumber, summarize } from "./format.js"
+import { byRating, compareWithUsual, formatLike, safeLink, shortNumber, summarize } from "./format.js"
+import { RATES, withTax } from "./tax.js"
 import { texts } from "./text.js"
 
 test("a price gap is written like the listing", () => {
@@ -43,4 +44,18 @@ test("only web links and our own shop links are clickable", () => {
 test("both languages have the same texts", () => {
   assert.deepEqual(Object.keys(texts.fr), Object.keys(texts.en))
   assert.deepEqual(Object.keys(texts.fr.errors), Object.keys(texts.en.errors))
+})
+
+test("tax is added in the style of the shop's price", () => {
+  assert.equal(withTax({ amount: 100, price: "$100.00" }, "QC"), "$114.98")
+  assert.equal(withTax({ amount: 62.99, price: "62,99 $" }, "ON"), "71,18 $")
+})
+
+test("every province has a name in both languages", () => {
+  for (const { provinces } of Object.values(texts)) assert.deepEqual(Object.keys(provinces).sort(), Object.keys(RATES).sort())
+})
+
+test("a price is only called unusual when it clearly is", () => {
+  assert.deepEqual([60, 98, 120].map((price) => compareWithUsual(price, 100)), ["low", "same", "high"])
+  assert.equal(compareWithUsual(60, null), null)
 })

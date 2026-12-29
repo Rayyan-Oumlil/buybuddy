@@ -23,6 +23,13 @@ export const summarize = (products) => {
   }
 }
 
+// How today's lowest price compares with the usual one. A few percent either way is not worth a remark.
+export const compareWithUsual = (lowest, usual) => {
+  if (!usual) return null
+  if (lowest < usual * 0.93) return "low"
+  return lowest > usual * 1.07 ? "high" : "same"
+}
+
 // One perfect review should not beat thousands of very good ones: each rating is pulled towards 4 by 50 votes.
 const score = ({ rating, reviews }) => (rating ? (rating * (reviews || 1) + 4 * 50) / ((reviews || 1) + 50) : 0)
 

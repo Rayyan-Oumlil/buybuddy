@@ -11,9 +11,9 @@ const problem = (error) => {
 }
 
 export const toMessages = (turns) =>
-  turns.flatMap(({ id, message, reply, products }) => [
+  turns.flatMap(({ id, message, reply, products, usual, country }) => [
     { id: `${id}-user`, role: "user", content: message },
-    { id: `${id}-reply`, role: "assistant", content: reply, products },
+    { id: `${id}-reply`, role: "assistant", content: reply, products, usual, country },
   ])
 
 export const useChat = () => {
@@ -57,7 +57,7 @@ export const useChat = () => {
         setAnswered((count) => count + 1)
         if (turn.current !== mine) return
         enter(data.session_id)
-        reply = { content: data.reply, products: data.products }
+        reply = { content: data.reply, products: data.products, usual: data.usual, country: data.country }
       } catch (error) {
         reply = problem(error)
       }

@@ -6,6 +6,7 @@ import { Chat } from "./components/Chat"
 import { HistoryDialog } from "./components/HistoryDialog"
 import { Landing, NotFound } from "./components/Landing"
 import { Privacy } from "./components/Privacy"
+import { Saved } from "./components/Saved"
 import { Searches } from "./components/Searches"
 import { ShareDialog } from "./components/ShareDialog"
 import { Shared } from "./components/Shared"
@@ -14,6 +15,7 @@ import { useAccount } from "./hooks/useAccount"
 import { useChat } from "./hooks/useChat"
 import { useHistory } from "./hooks/useHistory"
 import { useRoute } from "./hooks/useRoute"
+import { SavedOffers, useSaved } from "./hooks/useSaved"
 import { api } from "./lib/api"
 import { EXAMPLES } from "./lib/exampleResult"
 import { t } from "./lib/text"
@@ -27,12 +29,21 @@ function App() {
   const [sharing, setSharing] = useState(false)
   const account = useAccount()
   const history = useHistory(chat.answered, account.email)
+  const [googleSignIn, setGoogleSignIn] = useState(false)
+  const saved = useSaved(account.email, () => go("/account"))
 
   useEffect(() => {
     api("/health")
-      .then((health) => setLiveSearch(health.live_search ?? null))
+      .then((health) => {
+        setLiveSearch(health.live_search ?? null)
+        setGoogleSignIn(Boolean(health.google_sign_in))
+      })
       .catch((error) => console.error("Health check failed:", error))
   }, [])
+
+  useEffect(() => {
+    if (path === "/welcome") go("/app", { replace: true })
+  }, [path, go])
 
   const visit = (next) => () => {
     setMenuOpen(false)
@@ -86,7 +97,7 @@ function App() {
       </div>
     )
   }
-  if (!["/app", "/searches", "/account"].includes(path)) {
+  if (!["/app", "/welcome", "/searches", "/saved", "/account"].includes(path)) {
     return (
       <div className="w">
         <NotFound onHome={visit("/")} onOpen={openApp} />
@@ -107,11 +118,12 @@ function App() {
     onNew: newSearch,
     onOpen: openSearch,
     onAll: visit("/searches"),
+    onSaved: visit("/saved"),
     onRename: ask("rename"),
     onDelete: ask("delete"),
   }
   const question = chat.messages.find((m) => m.role === "user")?.content
-  const heading = { "/searches": t.searches, "/account": t.yourAccount }[path] ?? (question || t.newSearch)
+  const heading = { "/searches": t.searches, "/saved": t.savedOffers, "/account": t.yourAccount }[path] ?? (question || t.newSearch)
   const canShare = path === "/app" && chat.sessionId && !chat.isLoading && chat.messages.some((m) => m.products?.length > 0)
 
   const leave = async (action, form) => {
@@ -124,6 +136,7 @@ function App() {
   }
 
   return (
+    <SavedOffers.Provider value={saved}>
     <div className="w">
       <div className="shell">
         <Sidebar {...sidebar} />
@@ -151,16 +164,20 @@ function App() {
           </div>
           {path === "/searches" ? (
             <Searches history={history} onOpen={openSearch} onRename={ask("rename")} onDelete={ask("delete")} />
+          ) : path === "/saved" ? (
+            <Saved email={account.email} saved={saved} onSignIn={visit("/account")} onSearch={search} />
           ) : path === "/account" ? (
-            <Account account={account} onDone={openApp} onLeave={leave} onPrivacy={visit("/privacy")} />
+            <Account account={account} googleSignIn={googleSignIn} onDone={openApp} onLeave={leave} onPrivacy={visit("/privacy")} />
           ) : (
             <Chat chat={chat} liveSearch={liveSearch} />
           )}
         </main>
       </div>
+      {saved.problem && <p className="toast" role="alert">{t.errors[saved.problem] ?? t.dialogFailed}</p>}
       {sharing && <ShareDialog sessionId={chat.sessionId} onClose={() => setSharing(false)} />}
       {task && <HistoryDialog task={task} onRename={history.rename} onDelete={remove} onClose={() => setTask(null)} />}
     </div>
+    </SavedOffers.Provider>
   )
 }
 
