@@ -17,6 +17,7 @@ def _turn(row: Row) -> Turn:
         reply=row["assistant_response"] or "",
         query=SearchQuery.model_validate_json(row["structured_query"]) if current and row["structured_query"] else None,
         products=json.loads(row["products"]) if current else [],
+        usual=row["usual"],
     )
 
 
@@ -33,9 +34,9 @@ def turns(session_id: str) -> List[Turn]:
 def save(session_id: str, turn: Turn) -> int:
     with get_db() as conn:
         return conn.execute(
-            "INSERT INTO conversations (session_id, user_message, assistant_response, structured_query, products)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (session_id, turn.message, turn.reply, turn.query and turn.query.model_dump_json(), _dump(turn.products)),
+            "INSERT INTO conversations (session_id, user_message, assistant_response, structured_query, products, usual)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (session_id, turn.message, turn.reply, turn.query and turn.query.model_dump_json(), _dump(turn.products), turn.usual),
         ).lastrowid
 
 

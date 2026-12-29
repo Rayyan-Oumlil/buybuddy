@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agents.choose import choose
 from app.agents.understand import understand
+from app.infrastructure import prices
 from app.infrastructure.conversations import recent_offers
 from app.infrastructure.external_apis.serperdev_client import shopping_offers
 from app.models.schemas import Action, Product, SearchQuery, Turn
@@ -36,6 +37,7 @@ class State(TypedDict, total=False):
     query: Optional[SearchQuery]
     offers: List[Product]
     reply: str
+    usual: Optional[float]
 
 
 def _last_search(past: List[Turn]) -> Turn:
@@ -110,7 +112,11 @@ def choose_node(state: State) -> State:
         offers, reply = choose(about, query, offers)
     if not offers:
         reply = NOTHING.get(query.language, NOTHING["en"])[state["intent"]].format(price=lowest)
-    return {"offers": offers, "reply": reply}
+        return {"offers": [], "reply": reply}
+    if state["intent"] != "search" or query.min_price:  # these skip the cheapest offers, so they say nothing about the usual price
+        return {"offers": offers, "reply": reply}
+    prices.record(query, offers[0].amount)
+    return {"offers": offers, "reply": reply, "usual": prices.usual(query)}
 
 
 def _build():
@@ -131,4 +137,4 @@ _graph = _build()
 def answer(message: str, past: List[Turn], action: Optional[Action] = None, language: str = "en") -> Turn:
     known = action if any(turn.products for turn in past) else None
     result = _graph.invoke({"message": message, "past": past, "action": known, "language": language})
-    return Turn(message=message, reply=result["reply"], query=result.get("query"), products=result.get("offers", []))
+    return Turn(message=message, reply=result["reply"], query=result.get("query"), products=result.get("offers", []), usual=result.get("usual"))

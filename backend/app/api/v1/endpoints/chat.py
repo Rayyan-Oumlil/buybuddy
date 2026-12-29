@@ -43,7 +43,7 @@ def chat(request: ChatRequest, user: MaybeUser):
     turn = turn.model_copy(update={"id": conversations.save(session_id, turn)})
     if user:
         accounts.claim(user, [session_id])
-    return ChatResponse(session_id=session_id, reply=turn.reply, products=shown([turn], f"/api/v1/go/{session_id}")[0]["products"])
+    return ChatResponse(session_id=session_id, **shown([turn], f"/api/v1/go/{session_id}")[0])
 
 
 @router.get("/go/{session_id}/{turn_id}/{index}", dependencies=[Depends(limit_visitor)])

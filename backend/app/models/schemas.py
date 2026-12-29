@@ -63,6 +63,7 @@ class Turn(BaseModel):
     reply: str
     query: Optional[SearchQuery] = None
     products: List[Product] = []
+    usual: Optional[float] = Field(None, description="The usual lowest price of this product on earlier days")
 
 
 class ChatRequest(BaseModel):
@@ -83,3 +84,5 @@ class ChatResponse(BaseModel):
     session_id: Optional[str] = None
     reply: str
     products: List[Product] = []
+    usual: Optional[float] = None
+    country: Optional[str] = None

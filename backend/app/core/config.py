@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 import os
@@ -42,6 +43,21 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-opus-5-6"
     daily_request_limit: int = 200
     visitor_minute_limit: int = 10
+
+    # Sign in with Google: offered only when both are set
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    public_url: str = "https://buybuddy.rayyanoumlil.com"
+
+    @model_validator(mode="after")
+    def google_is_complete(self):
+        if bool(self.google_client_id) != bool(self.google_client_secret):
+            raise ValueError("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together")
+        return self
+
+    @property
+    def google_sign_in(self) -> bool:
+        return bool(self.google_client_id)
 
     @property
     def live_search(self) -> bool:

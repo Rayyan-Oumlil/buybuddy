@@ -15,6 +15,7 @@ LOGIN_DAYS = 90
 class User:
     id: int
     email: str
+    google: bool = False  # signs in with Google and has no password
 
 
 class EmailTaken(Exception):
@@ -33,6 +34,27 @@ def create(email: str, password: str) -> tuple[User, str]:
     except sqlite3.IntegrityError as error:
         raise EmailTaken(email) from error
     return User(user_id, email), code
+
+
+def google_user(google_id: str) -> Optional[User]:
+    with get_db() as conn:
+        row = conn.execute("SELECT id, email FROM users WHERE google_id = ?", (google_id,)).fetchone()
+    return User(row["id"], row["email"], google=True) if row else None
+
+
+def create_google_user(google_id: str, email: str) -> User:
+    """Never joins an account that has a password: emails are not checked at sign-up, so someone else may
+    have made that account and would then share this one."""
+    nobody_knows = secrets.token_urlsafe(32)
+    try:
+        with get_db() as conn:
+            user_id = conn.execute(
+                "INSERT INTO users (email, password_hash, recovery_hash, google_id) VALUES (?, ?, ?, ?)",
+                (email, hash_password(nobody_knows), hash_code(nobody_knows), google_id),
+            ).lastrowid
+    except sqlite3.IntegrityError as error:
+        raise EmailTaken(email) from error
+    return User(user_id, email, google=True)
 
 
 def with_password(email: str, password: str) -> Optional[User]:
@@ -70,7 +92,7 @@ def delete(user: User) -> None:
     with get_db() as conn:
         for table in ("conversations", "shares"):
             conn.execute(f"DELETE FROM {table} WHERE session_id IN ({mine})", (user.id,))
-        for table in ("owners", "logins"):
+        for table in ("owners", "logins", "saved"):
             conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user.id,))
         conn.execute("DELETE FROM users WHERE id = ?", (user.id,))
 
@@ -94,11 +116,11 @@ def sign_out(token: str) -> None:
 def signed_in(token: str) -> Optional[User]:
     with get_db() as conn:
         row = conn.execute(
-            "SELECT users.id, email FROM logins JOIN users ON users.id = user_id"
+            "SELECT users.id, email, google_id FROM logins JOIN users ON users.id = user_id"
             " WHERE token_hash = ? AND expires_at > datetime('now')",
             (hash_code(token),),
         ).fetchone()
-    return User(row["id"], row["email"]) if row else None
+    return User(row["id"], row["email"], google=bool(row["google_id"])) if row else None
 
 
 def claim(user: User, session_ids: List[str]) -> None:

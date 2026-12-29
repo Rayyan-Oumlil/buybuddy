@@ -1,15 +1,22 @@
 """Optional accounts: the same searches on every device."""
 
-from typing import Annotated, List
+import logging
+import secrets
+from typing import Annotated, List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.api.v1.access import COOKIE, MaybeUser, SignedIn, visitor
+from app.core.config import settings
 from app.core.quota import Quota
-from app.infrastructure import accounts
+from app.infrastructure import accounts, google
 from app.infrastructure.accounts import LOGIN_DAYS, User
+
+GOOGLE_COOKIE = "__Host-buybuddy-google"
+log = logging.getLogger("buybuddy")
 
 Email = Annotated[
     str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -36,8 +43,12 @@ class PasswordChange(BaseModel):
     new_password: Password
 
 
-class PasswordCheck(BaseModel):
-    password: str = Field(..., max_length=128)
+class Deletion(BaseModel):
+    password: str = Field("", max_length=128, description="Not needed for an account that signs in with Google")
+
+
+class Searches(BaseModel):
+    sessions: List[UUID] = Field(..., max_length=30)
 
 
 def limit_tries(request: Request) -> None:
@@ -72,7 +83,7 @@ def _check_password(user: User, password: str) -> None:
 
 @router.get("")
 def read_account(user: MaybeUser):
-    return {"email": user.email if user else None}
+    return {"email": user.email if user else None, "google": bool(user and user.google)}
 
 
 @router.post("", status_code=201, dependencies=guarded)
@@ -126,7 +137,67 @@ def change_password(form: PasswordChange, user: SignedIn, response: Response):
 
 
 @router.post("/delete", status_code=204, dependencies=guarded)
-def delete_account(form: PasswordCheck, user: SignedIn, response: Response):
-    _check_password(user, form.password)
+def delete_account(form: Deletion, user: SignedIn, response: Response):
+    if not user.google:
+        _check_password(user, form.password)
     accounts.delete(user)
     _sign_out(response)
+
+
+@router.post("/searches", status_code=204)
+def claim_searches(form: Searches, user: SignedIn):
+    accounts.claim(user, [str(s) for s in form.sessions])
+
+
+@router.get("/google")
+def start_google():
+    if not settings.google_sign_in:
+        raise HTTPException(404, "not_found")
+    secret = secrets.token_urlsafe(32)
+    response = RedirectResponse(google.sign_in_url(secret), status_code=302)
+    # "lax", because the visitor comes back from Google's site
+    response.set_cookie(GOOGLE_COOKIE, secret, max_age=600, path="/", secure=True, httponly=True, samesite="lax")
+    return response
+
+
+def _google_user(code: str, secret: str) -> User:
+    who = google.identity(code, secret)
+    known = accounts.google_user(who.id)
+    if known:
+        return known
+    if not new_accounts.take():
+        raise HTTPException(429, "too_many_tries")
+    return accounts.create_google_user(who.id, who.email)
+
+
+@router.get("/google/callback")
+def finish_google(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+    secret: Annotated[Optional[str], Cookie(alias=GOOGLE_COOKIE)] = None,
+):
+    """A person is looking at this, so every end is a page of the app, never JSON."""
+    def back(problem: str) -> RedirectResponse:
+        return RedirectResponse(f"/account?error={problem}" if problem else "/account", status_code=302)
+
+    if error == "access_denied":
+        return back("")
+    if not per_visitor.take(visitor(request)):
+        return back("too_many_tries")
+    if not (settings.google_sign_in and code and secret and secrets.compare_digest(state.encode(), google.state(secret).encode())):
+        return back("google_failed")
+    try:
+        user = _google_user(code, secret)
+    except accounts.EmailTaken:
+        return back("google_email_taken")
+    except HTTPException as refused:
+        return back(refused.detail)
+    except Exception:
+        log.exception("Google sign-in failed")
+        return back("google_failed")
+    response = RedirectResponse("/welcome", status_code=302)
+    response.delete_cookie(GOOGLE_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    _sign_in(response, user)
+    return response

@@ -50,7 +50,7 @@ class AccountsTest(Browsers):
         # The email is the same one, however it is typed.
         self.assertEqual(self.post(self.laptop, "/sign-in", email=f" {self.email.upper()} ", password=PASSWORD).status_code, 200)
         self.assertEqual(self.titles(self.laptop), [session])
-        self.assertEqual(self.laptop.get(f"{API}/account").json(), {"email": self.email})
+        self.assertEqual(self.laptop.get(f"{API}/account").json()["email"], self.email)
 
     def test_the_cookie_cannot_be_read_by_scripts_or_sent_from_other_sites(self):
         response = self.post(self.phone, "", email=self.email, password=PASSWORD)
@@ -95,7 +95,7 @@ class AccountsTest(Browsers):
         unknown = self.post(self.laptop, "/sign-in", email="nobody@example.com", password="not this one")
         self.assertEqual((wrong.status_code, wrong.json()), (unknown.status_code, unknown.json()))
         self.assertEqual(wrong.json()["detail"], "wrong_sign_in")
-        self.assertEqual(self.laptop.get(f"{API}/account").json(), {"email": None})
+        self.assertEqual(self.laptop.get(f"{API}/account").json()["email"], None)
 
     def test_an_email_has_one_account_and_input_is_checked(self):
         self.sign_up(self.phone)
@@ -109,7 +109,7 @@ class AccountsTest(Browsers):
         done = self.post(self.laptop, "/recover", email=self.email, code=f" {code.upper()} ", password="a new password")
         self.assertEqual(done.status_code, 200)
         self.assertNotEqual(done.json()["recovery_code"], code)
-        self.assertEqual(self.phone.get(f"{API}/account").json(), {"email": None})
+        self.assertEqual(self.phone.get(f"{API}/account").json()["email"], None)
         self.assertEqual(self.post(self.phone, "/recover", email=self.email, code=code, password="stolen password").status_code, 403)
         self.assertEqual(self.post(self.phone, "/sign-in", email=self.email, password="a new password").status_code, 200)
 
@@ -118,21 +118,21 @@ class AccountsTest(Browsers):
         self.post(self.laptop, "/sign-in", email=self.email, password=PASSWORD)
         self.assertEqual(self.post(self.phone, "/password", password="wrong", new_password="a new password").status_code, 403)
         self.assertEqual(self.post(self.phone, "/password", password=PASSWORD, new_password="a new password").status_code, 204)
-        self.assertEqual(self.phone.get(f"{API}/account").json(), {"email": self.email})
-        self.assertEqual(self.laptop.get(f"{API}/account").json(), {"email": None})
+        self.assertEqual(self.phone.get(f"{API}/account").json()["email"], self.email)
+        self.assertEqual(self.laptop.get(f"{API}/account").json()["email"], None)
 
     def test_signing_out_ends_the_login_on_the_server_too(self):
         self.sign_up(self.phone)
         token = self.phone.cookies[access.COOKIE]
         self.assertEqual(self.post(self.phone, "/sign-out").status_code, 204)
         self.assertNotIn(access.COOKIE, self.phone.cookies)
-        self.assertEqual(self.browser().get(f"{API}/account", headers={"cookie": f"{access.COOKIE}={token}"}).json(), {"email": None})
+        self.assertEqual(self.browser().get(f"{API}/account", headers={"cookie": f"{access.COOKIE}={token}"}).json()["email"], None)
 
     def test_an_expired_login_is_over(self):
         self.sign_up(self.phone)
         with get_db() as conn:
             conn.execute("UPDATE logins SET expires_at = datetime('now', '-1 minute')")
-        self.assertEqual(self.phone.get(f"{API}/account").json(), {"email": None})
+        self.assertEqual(self.phone.get(f"{API}/account").json()["email"], None)
 
     def test_deleting_the_account_removes_everything_of_it_and_nothing_else(self):
         mine, _ = self.saved()
