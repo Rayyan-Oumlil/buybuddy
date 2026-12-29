@@ -23,7 +23,7 @@ Of the rest, keep up to {SHOWN}, starting with the cheapest and including the be
 If nothing fits, "keep" is [].
 Judge each offer from its title and shop at first sight, without comparing or double-checking.
 
-"reply" is one short sentence in the shopper's language to help them choose between the offers you kept: what separates them, and a pick with its reason. Use only facts from the list. Plain text, no links, no greeting, no count of offers. If the cheap ones are refurbished or used, say so.
+"reply" is one short, simple sentence in the shopper's language: which of the offers you kept you would pick, and its main reason. Use only facts from the list. Plain text, no links, no greeting, no count of offers. If the cheap ones are refurbished or used, say so.
 "pick" is the number of the one offer your reply recommends, or null when it recommends none."""
 
 

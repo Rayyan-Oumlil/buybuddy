@@ -89,6 +89,18 @@ class ShoppingTest(unittest.TestCase):
             answer("cheaper", [*past, turn], "cheaper")
         self.assertIn("buy huawei band 11 used", {c.kwargs["json"]["q"] for c in post.call_args_list})
 
+    def test_used_only_also_looks_at_what_was_just_shown(self):
+        shown = searched(offer("Band", "$74.99"), offer("Band refurbished", "$45", "singclub"))
+        conversations.save(str(uuid4()), shown)
+        with fakes([{"keep": [0, 1], "reply": ""}], [{"shopping": []}]) as (model, _):
+            answer("Used only", [shown], "used")
+        self.assertIn("Band refurbished", model.call_args.args[0])
+
+    def test_the_model_knows_that_the_offers_are_already_cheaper(self):
+        with fakes([{"keep": [0], "reply": ""}], [{"shopping": [item("Band", "$60")]}]) as (model, _):
+            answer("Something cheaper", [searched(offer("Band", "$74.99"))], "cheaper")
+        self.assertIn("cheaper than the $74.99 shown before", model.call_args.args[0])
+
     def test_the_same_shop_and_price_is_shown_once(self):
         band = {"price": "$74.99", "ratingCount": 17000}
         shops = [{"shopping": [

@@ -54,14 +54,14 @@ def recent_answer(message: str) -> Optional[Turn]:
 
 def recent_offers(query: SearchQuery) -> List[Product]:
     """Offers already checked for the same product in the last hours. Google shows different ones each time,
-    so a low price found earlier would otherwise be lost."""
+    so a low price found earlier would otherwise be lost. A search for any condition may hold new and used ones."""
     with get_db() as conn:
         rows = conn.execute(
             "SELECT products FROM conversations WHERE products NOT IN ('', '[]') AND timestamp > datetime('now', '-6 hours')"
             " AND json_extract(structured_query, '$.text') = ? COLLATE NOCASE"
             " AND json_extract(structured_query, '$.country') = ? AND json_extract(structured_query, '$.language') = ?"
-            " AND json_extract(structured_query, '$.condition') IS ? ORDER BY id DESC LIMIT 10",
-            (query.text, query.country, query.language, query.condition),
+            " AND COALESCE(json_extract(structured_query, '$.condition'), ?) IS ? ORDER BY id DESC LIMIT 10",
+            (query.text, query.country, query.language, query.condition, query.condition),
         ).fetchall()
     return [Product(**{**offer, "pick": False}) for row in rows for offer in json.loads(row["products"])]
 

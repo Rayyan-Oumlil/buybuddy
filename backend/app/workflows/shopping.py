@@ -103,11 +103,12 @@ def search_node(state: State) -> State:
 
 
 def choose_node(state: State) -> State:
-    query, offers, reply = state["query"], state["offers"], ""
+    query, offers, message, reply = state["query"], state["offers"], state["message"], ""
+    lowest = _last_search(state["past"]).products[0].price if state["intent"] == "cheaper" else ""
     if offers:
-        offers, reply = choose(state["message"], query, offers)
+        about = f"{message} (every offer below is cheaper than the {lowest} shown before)" if lowest else message
+        offers, reply = choose(about, query, offers)
     if not offers:
-        lowest = _last_search(state["past"]).products[0].price if state["intent"] == "cheaper" else ""
         reply = NOTHING.get(query.language, NOTHING["en"])[state["intent"]].format(price=lowest)
     return {"offers": offers, "reply": reply}
 
