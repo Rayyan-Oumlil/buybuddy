@@ -20,8 +20,8 @@ Extract structured information from user messages and return it as JSON.
 Key information to extract:
 - product_type: The main product category in English (e.g., "laptop", "phone", "dress", "headphones")
 - category: Subcategory or specific type in English (e.g., "gaming", "evening", "wireless")
-- max_price: Maximum price in euros (convert dollars to euros: 1 USD = 0.92 EUR, round to nearest integer)
-- min_price: Minimum price in euros (convert dollars to euros: 1 USD = 0.92 EUR, round to nearest integer)
+- max_price: Maximum price, the number as the user wrote it (never convert currencies)
+- min_price: Minimum price, the number as the user wrote it (never convert currencies)
 - brand: Brand name (if mentioned)
 - features: List of important features mentioned
 - query_text: Optimized search query in ENGLISH for product search (translate to English, keep product terms)
@@ -31,9 +31,7 @@ Key information to extract:
 - style: Product style in English (e.g., "casual", "formal", "sport", "vintage", "modern", "classic") - extract if user mentions style preferences
 
 IMPORTANT:
-- Convert all prices to euros (1 USD ≈ 0.92 EUR)
 - Translate product_type and query_text to English for better search results
-- If user says "dollar" or "$", convert to euros
 - Detect location/country mentions: "canada", "france", "usa", "canadian", "french", "in canada", "available in canada", etc.
 - Detect delivery locations: cities ("montreal", "toronto", "paris"), neighborhoods ("cote-des-neiges", "downtown", "montreal"), delivery phrases ("deliver to", "ship to", "available in", "in montreal")
 - Detect condition: "neuf" → "new", "occasion" → "used", "usagé" → "used", "reconditionné" → "refurbished"
@@ -41,7 +39,7 @@ IMPORTANT:
 
 Return ONLY valid JSON with these fields. Use null for missing information."""
 
-    def understand(self, user_message: str) -> Dict[str, Any]:
+    def understand(self, user_message: str, previous=None, lowest_price: Optional[float] = None) -> Dict[str, Any]:
         """
         Understand a user query and extract structured information.
         
@@ -67,8 +65,8 @@ User query: "{user_message}"
 Return JSON with:
 - product_type: main product category in ENGLISH (e.g., "dress", "laptop", "phone")
 - category: subcategory in ENGLISH (e.g., "evening", "gaming", "business")
-- max_price: maximum price in EUROS (convert dollars: 1 USD = 0.92 EUR, round to integer)
-- min_price: minimum price in EUROS (convert dollars: 1 USD = 0.92 EUR, round to integer)
+- max_price: maximum price as written (no currency conversion)
+- min_price: minimum price as written (no currency conversion)
 - brand: brand name (null if not mentioned)
 - features: list of features mentioned
 - query_text: optimized search query in ENGLISH for product search (translate to English)
@@ -78,7 +76,7 @@ Return JSON with:
 - style: product style in ENGLISH (e.g., "casual", "formal", "sport", "vintage") - extract if mentioned
 
 Examples:
-- "robe de soiree moins de 100 dollar" → product_type: "dress", category: "evening", max_price: 92, query_text: "evening dress under 100 dollars", location: null, delivery_location: null, condition: null, style: null
+- "robe de soiree moins de 100 dollar" → product_type: "dress", category: "evening", max_price: 100, query_text: "evening dress under 100 dollars", location: null, delivery_location: null, condition: null, style: null
 - "laptop gaming sous 1500€" → product_type: "laptop", category: "gaming", max_price: 1500, query_text: "gaming laptop under 1500 euros", location: null, delivery_location: null, condition: null, style: null
 - "air force 1 that i can order in canada" → product_type: "shoes", category: "sneakers", query_text: "air force 1", location: "canada", delivery_location: null, condition: null, style: null
 - "nike shoes available in france" → product_type: "shoes", brand: "nike", query_text: "nike shoes", location: "france", delivery_location: null, condition: null, style: null
@@ -87,6 +85,14 @@ Examples:
 - "robe de soiree neuf formelle" → product_type: "dress", category: "evening", query_text: "formal evening dress", condition: "new", style: "formal"
 - "sneakers occasion casual" → product_type: "shoes", category: "sneakers", query_text: "casual sneakers", condition: "used", style: "casual"
 - "laptop gaming reconditionné" → product_type: "laptop", category: "gaming", query_text: "gaming laptop", condition: "refurbished", style: null
+"""
+        if previous:
+            prompt += f"""
+The user already searched: {previous.model_dump_json()}
+Cheapest price shown: {lowest_price}
+If the new message refines that search (cheaper, another colour, a new budget), return the previous search updated with it.
+For "cheaper", keep the same product and set max_price just below the cheapest price shown.
+If it names a different product, ignore the previous search.
 """
 
         try:
@@ -97,13 +103,13 @@ Examples:
             
             # Ensure all required fields exist with defaults
             structured_query = {
-                "product_type": result.get("product_type", ""),
+                "product_type": result.get("product_type") or "",
                 "category": result.get("category"),
                 "max_price": result.get("max_price"),
                 "min_price": result.get("min_price"),
                 "brand": result.get("brand"),
-                "features": result.get("features", []),
-                "query_text": result.get("query_text", user_message),
+                "features": result.get("features") or [],
+                "query_text": result.get("query_text") or ("" if previous else user_message),
                 "location": result.get("location"),
                 "delivery_location": result.get("delivery_location"),
                 "condition": result.get("condition"),

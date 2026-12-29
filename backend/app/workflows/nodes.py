@@ -29,7 +29,11 @@ def understand_query_node(state: ShoppingState) -> Dict[str, Any]:
     try:
         understanding_agent = QueryUnderstandingAgent()
         print(f"🔍 [Node: understand_query] Calling agent.understand()...")
-        structured_data = understanding_agent.understand(user_message)
+        structured_data = understanding_agent.understand(
+            user_message, state.get("structured_query"), state.get("lowest_price")
+        )
+        if not structured_data.get("query_text"):
+            return {"structured_query": None, "error": "Tell me which product you mean."}
         print(f"✅ [Node: understand_query] Agent returned: {structured_data}")
         
         # Ensure all required fields exist with defaults (including new fields)
@@ -77,7 +81,7 @@ def check_conversation_node(state: ShoppingState) -> Dict[str, Any]:
     negative_feedback_patterns = [
         "je n'aime pas", "je n'aime pas ça", "pas ça", "pas intéressé", "pas intéressée",
         "je n'aime rien", "aucun ne me plaît", "aucune ne me plaît", "pas convaincu", "pas convaincue",
-        "show me more", "montre moi autre chose", "autre chose", "différent", "autre"
+        "show me more", "i don't like it", "montre moi autre chose", "autre chose", "différent", "autre"
     ]
     
     if any(pattern in message for pattern in negative_feedback_patterns):
@@ -165,6 +169,7 @@ def check_feedback_node(state: ShoppingState) -> Dict[str, Any]:
         r"pas convaincu",
         r"pas convaincue",
         r"show me more",
+        r"i don't like it",
         r"montre moi autre chose",
         r"autre chose",
         r"différent",
@@ -180,6 +185,11 @@ def check_feedback_node(state: ShoppingState) -> Dict[str, Any]:
     return {
         "is_negative_feedback": is_negative
     }
+
+
+def _offer_key(product):
+    # Google gives the same listing a new link on every search, so links cannot identify it.
+    return f"{product.name}|{product.platform}".lower()
 
 
 def research_products_node(state: ShoppingState) -> Dict[str, Any]:
@@ -198,6 +208,8 @@ def research_products_node(state: ShoppingState) -> Dict[str, Any]:
     # Check if we have a structured query
     structured_query = state.get("structured_query")
     if not structured_query:
+        if state.get("error"):
+            return {"products": []}
         print(f"❌ [Node: research_products] No structured_query in state")
         # If negative feedback but no query, try to understand from previous products
         if state.get("is_negative_feedback"):
@@ -218,7 +230,7 @@ def research_products_node(state: ShoppingState) -> Dict[str, Any]:
         print(f"🔍 [Node: research_products] Excluded links: {len(excluded_links)}")
         
         # Search for more products if negative feedback (get more to exclude previous ones)
-        num_results = 20 if state.get("is_negative_feedback") else 10
+        num_results = 40 if state.get("is_negative_feedback") else 10  # all of them, then drop the shown ones
         print(f"🔍 [Node: research_products] Searching for {num_results} products...")
         
         products = researcher_agent.search(
@@ -228,9 +240,9 @@ def research_products_node(state: ShoppingState) -> Dict[str, Any]:
         print(f"✅ [Node: research_products] Found {len(products)} products")
         
         # Exclude products already shown
-        if excluded_links:
+        if excluded_links and state.get("is_negative_feedback"):
             before_count = len(products)
-            products = [p for p in products if p.link not in excluded_links]
+            products = [p for p in products if _offer_key(p) not in excluded_links]
             print(f"🔍 [Node: research_products] After excluding: {len(products)}/{before_count} products remaining")
         
         # Limit to 10 results
@@ -238,7 +250,7 @@ def research_products_node(state: ShoppingState) -> Dict[str, Any]:
         print(f"✅ [Node: research_products] Final product count: {len(products)}")
         
         # Update excluded links with new products shown
-        new_excluded_links = excluded_links + [p.link for p in products]
+        new_excluded_links = excluded_links + [_offer_key(p) for p in products]
         
         return {
             "products": products,
@@ -272,10 +284,7 @@ def compare_prices_node(state: ShoppingState) -> Dict[str, Any]:
     products = state.get("products", [])
     
     if not products:
-        return {
-            "price_comparison": None,
-            "error": None
-        }
+        return {"price_comparison": None}
     
     try:
         comparator_agent = PriceComparatorAgent()
@@ -307,12 +316,10 @@ def generate_product_message_node(state: ShoppingState) -> Dict[str, Any]:
     price_comparison = state.get("price_comparison")
     user_message = state.get("user_message", "")
     
-    # If no products, don't generate a message
     if not products:
-        return {
-            "product_message": None,
-            "error": None
-        }
+        if state.get("error"):
+            return {"product_message": None}
+        return {"product_message": "I found no shop offers for that. Try another name or a broader search."}
     
     try:
         llm = get_llm_provider()
@@ -477,6 +484,8 @@ Be friendly, informative but concise (2-3 sentences max). Return ONLY the messag
                         except:
                             pass  # Keep original message if JSON parsing fails
                     
+                    message = message.replace("**", "")  # the chat shows plain text
+
                     # Ensure message is not empty
                     if not message or len(message.strip()) == 0:
                         message = None

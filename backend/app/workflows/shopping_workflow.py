@@ -156,6 +156,7 @@ class ShoppingWorkflow:
             "session_id": session_id,
             "structured_query": previous_query,  # Will be reused if negative feedback, otherwise overridden by understand_query_node
             "products": [],
+            "lowest_price": session.lowest_price if session else None,
             "excluded_product_links": excluded_links,
             "price_comparison": None,
             "product_message": None,
@@ -207,7 +208,8 @@ class ShoppingWorkflow:
                 session_manager.update_session(
                     session_id=session_id,
                     excluded_links=result.get("excluded_product_links", []),
-                    structured_query=result.get("structured_query")
+                    structured_query=result.get("structured_query"),
+                    lowest_price=((result.get("price_comparison") or {}).get("price_range") or {}).get("min")
                 )
                 print(f"✅ [Workflow] Session updated successfully")
             except Exception as e:

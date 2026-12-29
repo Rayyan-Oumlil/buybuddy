@@ -35,7 +35,7 @@ class ProductResearcherAgent:
             search_location = structured_query.delivery_location or structured_query.location
             products = self.serper_client.search_products(
                 search_query, 
-                num_results=num_results,
+                num_results=40,  # filter by price before cutting to num_results
                 location=structured_query.location  # Use country-level location for API
             )
         except Exception as e:
@@ -81,13 +81,10 @@ class ProductResearcherAgent:
             query = " ".join(parts) if parts else "product"
             
             if structured_query.max_price:
-                # Add price in both dollars and euros for better search results
-                max_usd = int(structured_query.max_price / 0.92)  # Convert back to USD for search
-                query += f" under {max_usd} dollars"
+                query += f" under {int(structured_query.max_price)} dollars"
             
             if structured_query.min_price:
-                min_usd = int(structured_query.min_price / 0.92)  # Convert back to USD for search
-                query += f" above {min_usd} dollars"
+                query += f" above {int(structured_query.min_price)} dollars"
         
         # Add delivery location to query if specified (for better local results)
         if structured_query.delivery_location:
@@ -128,21 +125,13 @@ class ProductResearcherAgent:
             # Try to extract numeric price
             try:
                 import re
-                # Detect currency (dollar or euro)
-                is_dollar = "$" in product.price or "dollar" in product.price.lower()
-                
-                # Remove currency symbols and extract number
                 price_str = product.price.replace("€", "").replace("$", "").replace(",", "").strip()
                 # Extract first number found
                 numbers = re.findall(r'\d+\.?\d*', price_str)
                 if numbers:
                     price_value = float(numbers[0])
                     
-                    # Convert dollars to euros if needed (1 USD = 0.92 EUR)
-                    if is_dollar:
-                        price_value = price_value * 0.92
-                    
-                    # Check constraints (all prices now in euros)
+                    # Check constraints
                     if structured_query.max_price and price_value > structured_query.max_price:
                         continue
                     if structured_query.min_price and price_value < structured_query.min_price:

@@ -46,7 +46,8 @@ class SessionManager:
         self,
         session_id: str,
         excluded_links: List[str],
-        structured_query: Optional[StructuredQuery] = None
+        structured_query: Optional[StructuredQuery] = None,
+        lowest_price: Optional[float] = None
     ):
         """
         Update session data.
@@ -60,6 +61,8 @@ class SessionManager:
             self.sessions[session_id].excluded_product_links = excluded_links
             if structured_query:
                 self.sessions[session_id].last_structured_query = structured_query
+            if lowest_price:
+                self.sessions[session_id].lowest_price = lowest_price
 
 
 class SessionData:
@@ -75,6 +78,7 @@ class SessionData:
         self.session_id = session_id
         self.excluded_product_links = excluded_product_links
         self.last_structured_query = last_structured_query
+        self.lowest_price: Optional[float] = None
 
 
 # Global session manager instance

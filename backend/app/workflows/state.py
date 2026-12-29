@@ -17,6 +17,7 @@ class ShoppingState(TypedDict):
     
     # Step 2: Research
     products: List[Product]
+    lowest_price: Optional[float]
     excluded_product_links: List[str]  # Links of products already shown
     
     # Step 3: Price Comparison
