@@ -30,6 +30,11 @@ class Product(BaseModel):
     reviews: Optional[int] = None
     delivery: Optional[str] = None
 
+    @property
+    def listing(self) -> tuple:
+        """Google gives the same listing a new link on every search, so links cannot identify it."""
+        return self.name.lower(), self.platform.lower()
+
 
 class SearchQuery(BaseModel):
     """What the shopper wants, as understood from the conversation."""

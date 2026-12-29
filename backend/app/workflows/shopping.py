@@ -36,11 +36,6 @@ def _last_search(past: List[Turn]) -> Turn:
     return next(turn for turn in reversed(past) if turn.products)
 
 
-def _key(offer: Product) -> tuple:
-    # Google gives the same listing a new link on every search, so links cannot identify it.
-    return offer.name.lower(), offer.platform.lower()
-
-
 def understand_node(state: State) -> State:
     if state.get("intent"):  # a follow-up button already said what it wants
         return {"query": _last_search(state["past"]).query}
@@ -57,9 +52,9 @@ def search_node(state: State) -> State:
         return {"offers": shopping_offers(query, below=_last_search(past).products[0].amount)}
     if state["intent"] == "search":
         return {"offers": shopping_offers(query)}
-    seen = {_key(offer) for turn in past for offer in turn.products}
+    seen = {offer.listing for turn in past for offer in turn.products}
     for page in (1, 2):
-        fresh = [offer for offer in shopping_offers(query, page=page) if _key(offer) not in seen]
+        fresh = [offer for offer in shopping_offers(query, page=page) if offer.listing not in seen]
         if fresh:
             break
     return {"offers": fresh}

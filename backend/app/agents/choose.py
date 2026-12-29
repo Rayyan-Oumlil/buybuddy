@@ -18,10 +18,11 @@ Keep an offer only if it is the product the shopper wants. Drop:
 - prices that need a phone plan, a subscription or monthly payments
 - used or refurbished items, only when they asked for new
 - shops that ship from abroad to the target country, such as Desertcart, AliExpress, Ubuy, Temu, Joom, McGrocer or ZenPlus, unless they asked for that shop
-Of the rest, keep up to {SHOWN}, starting with the cheapest and including the best rated; fewer only when fewer fit. When one shop lists the same item several times, keep its cheapest listing.
+Of the rest, keep up to {SHOWN}, starting with the cheapest and including the best rated; fewer only when fewer fit.
 If nothing fits, "keep" is [].
+Judge each offer from its title and shop at first sight, without comparing or double-checking.
 
-"reply" is at most 30 words in the shopper's language that help them choose between the offers you kept: what separates them, and a pick with its reason. Use only facts from the list. Plain text, no links, no greeting, no count of offers. If the cheap ones are refurbished or used, say so."""
+"reply" is one short sentence in the shopper's language to help them choose between the offers you kept: what separates them, and a pick with its reason. Use only facts from the list. Plain text, no links, no greeting, no count of offers. If the cheap ones are refurbished or used, say so."""
 
 
 class Choice(BaseModel):
@@ -41,5 +42,8 @@ def choose(message: str, query: SearchQuery, offers: List[Product]) -> Tuple[Lis
         *lines,
     ])
     choice = Choice.model_validate(get_llm_provider().generate_json(prompt, system_prompt=SYSTEM))
-    kept = {n: offers[n] for n in choice.keep if 0 <= n < len(offers)}
+    kept = {}
+    for offer in (offers[n] for n in choice.keep if 0 <= n < len(offers)):
+        # One item in several colours is listed several times, with the same reviews.
+        kept.setdefault((offer.platform, offer.amount, offer.reviews), offer)
     return sorted(kept.values(), key=lambda offer: offer.amount)[:SHOWN], choice.reply.replace("**", "").strip()

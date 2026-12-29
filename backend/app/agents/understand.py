@@ -46,7 +46,7 @@ def understand(message: str, past: List[Turn]) -> Understanding:
     lines = [f"Earlier: {turn.message}" for turn in past[-4:]]
     if current:
         lines.append(f"Current search: {current.query.model_dump_json()}")
-        lines += [f"Shown: {p.name} | {p.price} | {p.platform} | rating {p.rating}" for p in current.products]
+        lines += [f"Shown: {p.name} | {p.price} | {p.platform} | rating {p.rating} from {p.reviews} reviews" for p in current.products]
     prompt = "\n".join([*lines, f"New message: {message}"])
     result = Understanding.model_validate(get_llm_provider().generate_json(prompt, system_prompt=SYSTEM))
     if result.intent in ("cheaper", "others") and not current:

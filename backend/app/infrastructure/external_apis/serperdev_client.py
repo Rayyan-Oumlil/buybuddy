@@ -1,6 +1,7 @@
 """Google Shopping and web results through serper.dev."""
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional
 from urllib.parse import urlencode, urlsplit
 
@@ -28,12 +29,22 @@ def _post(kind: str, payload: dict) -> dict:
 
 
 def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int = 1) -> List[Product]:
-    """Priced offers inside the budget. `below` is an extra ceiling, for "something cheaper"."""
+    """Priced offers inside the budget. `below` is an extra ceiling, for "something cheaper".
+
+    One search shows only part of what Google knows, and the best price is often in the other part.
+    So the product is searched in two wordings at the same time and the results are merged.
+    """
     ceiling = below or query.max_price
-    text = query.text + (f" under ${ceiling:.0f}" if ceiling else "")
-    found = _post("shopping", {"q": text, "num": 40, "page": page, "gl": query.country, "hl": query.language})
-    offers = []
-    for item in found.get("shopping", []):
+    texts = [
+        query.text + (f" under ${ceiling:.0f}" if ceiling else ""),
+        f"{'acheter' if query.language == 'fr' else 'buy'} {query.text}",
+    ]
+    asked = {"num": 40, "page": page, "gl": query.country, "hl": query.language}
+    with ThreadPoolExecutor(len(texts)) as pool:
+        results = pool.map(lambda text: _post("shopping", {"q": text, **asked}).get("shopping", []), texts)
+        items = [item for result in results for item in result]
+    offers = {}
+    for item in items:
         price = str(item.get("price") or "").removesuffix(" now")
         value = amount(price)
         if not value or not item.get("title"):
@@ -45,7 +56,7 @@ def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int
         shop = item.get("source") or ""
         # Google often lists an offer without any link: a search for that exact item stands in for it.
         search = {"udm": 28, "gl": query.country, "q": f"{item['title']} {shop}".strip()}
-        offers.append(Product(
+        offer = Product(
             name=item["title"],
             price=price,
             amount=value,
@@ -55,8 +66,11 @@ def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int
             rating=item.get("rating"),
             reviews=item.get("ratingCount"),
             delivery=item.get("delivery"),
-        ))
-    return offers
+        )
+        known = offers.get(offer.listing)
+        if not known or offer.amount < known.amount:
+            offers[offer.listing] = offer
+    return list(offers.values())
 
 
 def _words(text: str) -> List[str]:

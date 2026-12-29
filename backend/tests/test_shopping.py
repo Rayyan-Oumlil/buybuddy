@@ -2,7 +2,7 @@ import unittest
 
 from app.models.schemas import amount
 from app.workflows.shopping import answer
-from tests.helpers import fakes, item, offer, searched
+from tests.helpers import EMPTY, fakes, item, offer, searched
 
 QUERY = {"text": "huawei band 11", "max_price": 100}
 SEARCH = {"intent": "search", "query": QUERY}
@@ -16,10 +16,23 @@ class ShoppingTest(unittest.TestCase):
         self.assertEqual([p.price for p in turn.products], ["$74.99", "$78.99"])
         self.assertEqual(turn.reply, "Walmart is lowest.")
 
-    def test_a_search_takes_two_model_calls_and_one_shop_search(self):
+    def test_a_search_takes_two_model_calls_and_two_shop_searches(self):
         with fakes([SEARCH, {"keep": [0], "reply": "ok"}], [{"shopping": [item("Band", "$50")]}]) as (model, post):
             answer("huawei band 11", [])
-        self.assertEqual((model.call_count, post.call_count), (2, 1))
+        self.assertEqual((model.call_count, post.call_count), (2, 2))
+
+    def test_an_offer_that_only_one_of_the_two_searches_finds_can_win(self):
+        shops = [({"shopping": [item("Band", "$74.99")]}, {"shopping": [item("Band", "$74.99"), item("Band", "$57.99", "Best Buy")]})]
+        with fakes([SEARCH, {"keep": [0, 1], "reply": ""}], shops) as (_, post):
+            turn = answer("huawei band 11", [])
+        self.assertEqual([p.price for p in turn.products], ["$57.99", "$74.99"])
+        self.assertEqual({c.kwargs["json"]["q"] for c in post.call_args_list}, {"huawei band 11 under $100", "buy huawei band 11"})
+
+    def test_the_same_shop_and_price_is_shown_once(self):
+        shops = [{"shopping": [item("Band black", "$74.99"), item("Band pink", "$74.99"), item("Band", "$74.99", "eBay"), item("Other", "$74.99", ratingCount=9)]}]
+        with fakes([SEARCH, {"keep": [0, 1, 2, 3], "reply": ""}], shops):
+            turn = answer("huawei band 11", [])
+        self.assertEqual([p.name for p in turn.products], ["Band black", "Band", "Other"])
 
     def test_a_vague_message_gets_a_question_and_no_search(self):
         with fakes([{"intent": "reply", "reply": "What kind of gift?"}]) as (_, post):
@@ -36,7 +49,7 @@ class ShoppingTest(unittest.TestCase):
 
     def test_nothing_cheaper_says_so_in_the_shoppers_language(self):
         past = [searched(offer("Band", "$74.99"), language="fr")]
-        with fakes([], [{"shopping": []}]):
+        with fakes([], [EMPTY]):
             turn = answer("moins cher", past, "cheaper")
         self.assertIn("$74.99", turn.reply)
         self.assertIn("Rien de moins cher", turn.reply)
@@ -61,7 +74,8 @@ class ShoppingTest(unittest.TestCase):
 
     def test_the_model_sees_the_current_search_and_the_offers_shown(self):
         with fakes([{"intent": "reply", "reply": "The first one."}]) as (model, _):
-            answer("which is best rated?", [searched(offer("Band blue", "$74.99"))])
+            answer("which is best rated?", [searched(offer("Band blue", "$74.99").model_copy(update={"rating": 4.9, "reviews": 1234}))])
+        self.assertIn("1234 reviews", model.call_args.args[0])
         self.assertIn("Band blue", model.call_args.args[0])
         self.assertIn("huawei band 11", model.call_args.args[0])
 

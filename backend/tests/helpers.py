@@ -4,6 +4,9 @@ from unittest.mock import Mock, patch
 from app.models.schemas import Product, SearchQuery, Turn, amount
 
 
+EMPTY = {"shopping": []}
+
+
 def item(title, price, shop="Amazon CA", **more):
     return {"title": title, "price": price, "source": shop, "link": f"https://www.google.com/search?q={title}", **more}
 
@@ -18,11 +21,19 @@ def searched(*offers, **query):
 
 @contextmanager
 def fakes(model=(), shops=()):
-    """The model's JSON replies and serper's replies, in order. Yields both mocks."""
+    """The model's JSON replies in order, and what serper finds: one result for each search text and page.
+
+    `shops` lists, page by page, the reply to the plain search and the one to the "buy ..." search.
+    """
     llm = Mock()
     llm.generate_json.side_effect = list(model)
-    replies = [Mock(json=Mock(return_value=reply)) for reply in shops]
+
+    def serper(url, json, **_):
+        page = shops[json.get("page", 1) - 1]
+        plain, buy = page if isinstance(page, tuple) else (page, EMPTY)
+        return Mock(json=Mock(return_value=buy if json["q"].startswith(("buy ", "acheter ")) else plain))
+
     with patch("app.agents.understand.get_llm_provider", return_value=llm), \
          patch("app.agents.choose.get_llm_provider", return_value=llm), \
-         patch("requests.post", side_effect=replies) as post:
+         patch("requests.post", side_effect=serper) as post:
         yield llm.generate_json, post
