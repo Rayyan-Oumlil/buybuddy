@@ -28,4 +28,5 @@ const score = ({ rating, reviews }) => (rating ? (rating * (reviews || 1) + 4 * 
 
 export const byRating = (offers) => [...offers].sort((a, b) => score(b) - score(a))
 
-export const shortCount = (count) => (count >= 1000 ? `${+(count / 1000).toFixed(count < 10000 ? 1 : 0)}k` : String(count))
+export const shortNumber = (number, language) =>
+  new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 }).format(number)

@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { byRating, formatLike, safeLink, shortCount, summarize } from "./format.js"
+import { byRating, formatLike, safeLink, shortNumber, summarize } from "./format.js"
 import { texts } from "./text.js"
 
 test("a price gap is written like the listing", () => {
@@ -29,7 +29,8 @@ test("thousands of good reviews beat one perfect review, and unrated comes last"
 })
 
 test("review counts are short", () => {
-  assert.deepEqual([87, 1900, 5000, 17000].map(shortCount), ["87", "1.9k", "5k", "17k"])
+  assert.deepEqual([4.6, 87, 1900, 17000].map((n) => shortNumber(n, "en")), ["4.6", "87", "1.9K", "17K"])
+  assert.deepEqual([4.6, 1900].map((n) => shortNumber(n, "fr")), ["4,6", "1,9\u00a0k"])
 })
 
 test("only web links and our own shop links are clickable", () => {

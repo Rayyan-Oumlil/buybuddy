@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react"
 
-import { formatLike, safeLink, shortCount } from "@/lib/format"
-import { t } from "@/lib/text"
+import { formatLike, safeLink, shortNumber } from "@/lib/format"
+import { language, t } from "@/lib/text"
 import { ProductPicture } from "./ProductPicture"
 
 export const PriceLine = ({ summary, isExample }) => {
@@ -32,8 +32,8 @@ const About = ({ offer, size }) => (
     <span>{offer.platform}</span>
     {offer.rating && (
       <span>
-        <span className="hid">{t.stars(offer.rating, offer.reviews)}</span>
-        <span aria-hidden="true">★ {offer.rating}{offer.reviews ? ` (${shortCount(offer.reviews)})` : ""}</span>
+        <span className="hid">{t.stars(shortNumber(offer.rating, language), offer.reviews)}</span>
+        <span aria-hidden="true">★ {shortNumber(offer.rating, language)}{offer.reviews ? ` (${shortNumber(offer.reviews, language)})` : ""}</span>
       </span>
     )}
     {offer.delivery && <span>{offer.delivery}</span>}
