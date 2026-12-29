@@ -8,10 +8,11 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
 
-from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
+from claude_agent_sdk import ClaudeAgentOptions, ResultError, ResultMessage, query
 
 from app.core.config import settings
 from app.infrastructure.llm.anthropic_provider import AnthropicProvider
+from app.infrastructure.llm.base import AssistantLimit
 
 
 async def _ask(prompt: str, system_prompt: Optional[str], model: str) -> str:
@@ -24,14 +25,16 @@ async def _ask(prompt: str, system_prompt: Optional[str], model: str) -> str:
         setting_sources=[],
         permission_mode="dontAsk",
         max_turns=1,
+        effort="low",  # same picks as the default in tests, about a third faster
         cwd=tempfile.gettempdir(),
     )
-    async for event in query(prompt=prompt, options=options):
+    result = None
+    async for event in query(prompt=prompt, options=options):  # read to the end, so the process closes cleanly
         if isinstance(event, ResultMessage):
-            if event.is_error or not event.result:
-                raise RuntimeError(f"Claude request failed ({event.subtype}): {event.result}")
-            return event.result
-    raise RuntimeError("Claude returned no reply")
+            result = event
+    if result is None or result.is_error or not result.result:
+        raise RuntimeError(f"Claude request failed: {result and (result.subtype, result.result)}")
+    return result.result
 
 
 class ClaudeProvider(AnthropicProvider):
@@ -45,4 +48,9 @@ class ClaudeProvider(AnthropicProvider):
         model = kwargs.get("model", settings.claude_model)
         # A thread, because callers may already be inside an event loop
         with ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(asyncio.run, _ask(prompt, system_prompt, model)).result(timeout=90)
+            try:
+                return pool.submit(asyncio.run, _ask(prompt, system_prompt, model)).result(timeout=60)
+            except ResultError as error:
+                if "limit" in str(error).lower():
+                    raise AssistantLimit(str(error)) from error
+                raise

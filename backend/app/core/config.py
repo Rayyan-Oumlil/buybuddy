@@ -29,15 +29,8 @@ class Settings(BaseSettings):
     # SerperDev API
     serper_api_key: str = ""
     
-    # eBay Browse API
-    ebay_client_id: str = ""
-    ebay_client_secret: str = ""
-    
-    # Best Buy API
-    bestbuy_api_key: str = ""
-    
     # LLM Provider Configuration
-    llm_provider: str = "ollama"  # Options: ollama, deepseek, openai, anthropic
+    llm_provider: str = "ollama"  # Options: ollama, deepseek, openai, anthropic, claude
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
     deepseek_api_key: str = ""
@@ -48,6 +41,7 @@ class Settings(BaseSettings):
     claude_model: str = "claude-sonnet-5-6"
     anthropic_model: str = "claude-opus-5-6"
     daily_request_limit: int = 200
+    visitor_minute_limit: int = 10
 
     @property
     def live_search(self) -> bool:

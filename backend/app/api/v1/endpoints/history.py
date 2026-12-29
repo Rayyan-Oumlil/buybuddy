@@ -1,167 +1,38 @@
-"""
-History endpoint to retrieve conversation and search history.
-"""
+"""Past searches. There is no sign-in: whoever has a session id can read that one session, and nothing is listed."""
 
-from fastapi import APIRouter, Query
-from typing import Optional, List, Dict, Any
-from app.infrastructure.repositories.sqlite_repository import SQLiteRepository
-from app.core.database import get_db
-from app.models.schemas import Product
+from typing import List
+from uuid import UUID
 
-router = APIRouter()
-repository = SQLiteRepository()
+from fastapi import APIRouter, HTTPException, Query
 
-from fastapi import HTTPException
+from app.api.v1.endpoints.chat import with_links
+from app.infrastructure import conversations
+
+router = APIRouter(prefix="/history")
 
 
-@router.get("/history/conversations")
-async def get_conversation_history(
-    session_id: Optional[str] = Query(None, description="Session ID to filter conversations"),
-    limit: int = Query(100, ge=1, le=500, description="Maximum number of conversations to return")
-) -> List[Dict[str, Any]]:
-    """
-    Get conversation history.
-    Without a session_id nothing is returned: there is no sign-in, so a full list would show other visitors' chats.
-    
-    Args:
-        session_id: Optional session ID to filter conversations
-        limit: Maximum number of conversations to return
-        
-    Returns:
-        List of conversation dictionaries
-    """
-    print(f"📋 [History] Getting conversations - session_id: {session_id}, limit: {limit}")
-    
-    if not session_id:
-        return []
-    return repository.get_conversation_history(session_id, limit)
-
-
-@router.get("/history/searches")
-async def get_search_history(
-    session_id: Optional[str] = Query(None, description="Session ID to filter searches"),
-    limit: int = Query(50, ge=1, le=100, description="Maximum number of searches to return")
-) -> List[Dict[str, Any]]:
-    """
-    Get search history.
-    
-    Args:
-        session_id: Optional session ID to filter searches
-        limit: Maximum number of searches to return
-        
-    Returns:
-        List of search dictionaries
-    """
-    if not session_id:
-        return []
-    return repository.get_search_history(session_id, limit)
-
-
-@router.get("/history/conversation/{session_id}/products")
-async def get_conversation_products(
-    session_id: str,
-    limit: int = Query(100, ge=1, le=500, description="Maximum number of products to return")
-) -> List[Dict[str, Any]]:
-    """
-    Get products for a specific conversation session.
-    
-    Args:
-        session_id: Session ID to get products for
-        limit: Maximum number of products to return
-        
-    Returns:
-        List of product dictionaries with search_query
-    """
-    with get_db() as conn:
-        cursor = conn.cursor()
-        # Get searches for this session to get query_texts
-        cursor.execute("""
-            SELECT DISTINCT query_text 
-            FROM searches 
-            WHERE session_id = ?
-        """, (session_id,))
-        search_rows = cursor.fetchall()
-        query_texts = [row["query_text"] for row in search_rows if row["query_text"]]
-        
-        # Get products that match any of the search queries
-        products = []
-        if query_texts:
-            # Build query with multiple LIKE conditions
-            placeholders = ','.join(['?' for _ in query_texts])
-            cursor.execute(f"""
-                SELECT DISTINCT p.* 
-                FROM products p
-                WHERE p.search_query IS NOT NULL
-                AND (
-                    {' OR '.join(['p.search_query LIKE ?' for _ in query_texts])}
-                )
-                ORDER BY p.cached_at DESC
-                LIMIT ?
-            """, [f'%{q}%' for q in query_texts] + [limit])
-            
-            rows = cursor.fetchall()
-            for row in rows:
-                try:
-                    product_dict = {
-                        "name": row["name"],
-                        "description": row["description"] or "",
-                        "price": row["price"],
-                        "link": row["link"],
-                        "platform": row["platform"],
-                        "image": row["image"],
-                        "search_query": row["search_query"]  # Include search_query for matching
-                    }
-                    products.append(product_dict)
-                except Exception as e:
-                    print(f"Warning: Could not parse product: {e}")
-                    continue
-        
-        return products
-
-
-@router.delete("/history/conversation/{session_id}")
-async def delete_conversation(session_id: str):
-    """
-    Delete a conversation session and all its messages.
-    
-    Args:
-        session_id: Session ID to delete
-        
-    Returns:
-        Success message
-    """
+@router.get("")
+def list_searches(ids: str = Query(..., max_length=1200, description="Comma-separated session ids")):
     try:
-        deleted = repository.delete_conversation(session_id)
-        if not deleted:
-            # Return success anyway if no conversations found (might have been already deleted)
-            return {"message": "Conversation deleted successfully", "session_id": session_id}
-        return {"message": "Conversation deleted successfully", "session_id": session_id}
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"Error deleting conversation {session_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Error deleting conversation: {str(e)}")
+        session_ids = [str(UUID(part)) for part in ids.split(",")]
+    except ValueError as error:
+        raise HTTPException(422, "Not a session id") from error
+    return conversations.summaries(session_ids)
 
 
-@router.patch("/history/conversation/{session_id}/title")
-async def update_conversation_title(
-    session_id: str,
-    title: str = Query(..., description="New custom title for the conversation")
-):
-    """
-    Update the custom title for a conversation session.
-    
-    Args:
-        session_id: Session ID to update
-        title: New custom title
-        
-    Returns:
-        Success message
-    """
-    try:
-        updated = repository.update_conversation_title(session_id, title)
-        if not updated:
-            raise HTTPException(status_code=404, detail="Conversation not found")
-        return {"message": "Title updated successfully", "session_id": session_id, "title": title}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error updating title: {str(e)}")
+@router.get("/{session_id}")
+def read_search(session_id: UUID) -> List[dict]:
+    turns = [with_links(str(session_id), turn) for turn in conversations.turns(str(session_id))]
+    return [turn.model_dump(include={"id", "message", "reply", "products"}) for turn in turns]
+
+
+@router.patch("/{session_id}")
+def rename_search(session_id: UUID, title: str = Query(..., min_length=1, max_length=80)):
+    if not conversations.rename(str(session_id), title):
+        raise HTTPException(404, "Search not found")
+    return {"title": title}
+
+
+@router.delete("/{session_id}", status_code=204)
+def delete_search(session_id: UUID):
+    conversations.delete(str(session_id))

@@ -7,6 +7,10 @@ from abc import ABC, abstractmethod
 from typing import Optional, Dict, Any
 
 
+class AssistantLimit(RuntimeError):
+    """The model account has no usage left for now."""
+
+
 class LLMProvider(ABC):
     """Base class for all LLM providers."""
     

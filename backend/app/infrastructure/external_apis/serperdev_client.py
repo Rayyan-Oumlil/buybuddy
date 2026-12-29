@@ -1,135 +1,89 @@
+"""Google Shopping and web results through serper.dev."""
+
+import re
+from typing import List, Optional
+from urllib.parse import urlencode, urlsplit
+
 import requests
-from typing import List, Dict, Optional
+
 from app.core.config import settings
-from app.models.schemas import Product
+from app.models.schemas import Product, SearchQuery, amount
+
+BASE = "https://google.serper.dev"
+
+# Pages that list many products instead of selling one.
+LISTING = re.compile(r"/(s|b|c|search|browse|category|categorie|collections?|stores|shop/category|reviews)(/|$)")
+# Words that make a different product when only one of the two names has them.
+VARIANTS = {"pro", "plus", "max", "mini", "ultra", "lite", "air", "case", "strap", "refurbished", "wired"}
 
 
-class SerperDevClient:
-    """Client for SerperDev API to search products."""
-    
-    # Mapping of country names to ISO country codes for SerperDev API
-    COUNTRY_CODES = {
-        "canada": "ca",
-        "france": "fr",
-        "usa": "us",
-        "united states": "us",
-        "uk": "gb",
-        "united kingdom": "gb",
-        "australia": "au",
-        "germany": "de",
-        "spain": "es",
-        "italy": "it",
-        "japan": "jp",
-        "china": "cn",
-        "india": "in",
-        "brazil": "br",
-        "mexico": "mx",
-    }
-    
-    # Google Shopping in the US lists nothing for brands not sold there (e.g. Huawei).
-    DEFAULT_COUNTRY = "ca"
+def _post(kind: str, payload: dict) -> dict:
+    if not settings.serper_api_key:
+        raise ValueError("SERPER_API_KEY is not set")
+    response = requests.post(
+        f"{BASE}/{kind}", json=payload, headers={"X-API-KEY": settings.serper_api_key}, timeout=10
+    )
+    response.raise_for_status()
+    return response.json()
 
-    def __init__(self, api_key: Optional[str] = None):
-        self.api_key = api_key or settings.serper_api_key
-        self.shopping_url = "https://google.serper.dev/shopping"
-    
-    def _get_country_code(self, location: Optional[str] = None) -> str:
-        """
-        Convert location name to ISO country code for SerperDev API.
-        
-        Args:
-            location: Country name in lowercase (e.g., "canada", "france")
-            
-        Returns:
-            ISO country code (e.g., "ca", "fr") or "ca" as default
-        """
-        if not location:
-            return self.DEFAULT_COUNTRY
-        
-        location_lower = location.lower().strip()
-        
-        # Direct match
-        if location_lower in self.COUNTRY_CODES:
-            return self.COUNTRY_CODES[location_lower]
-        
-        # Check if location contains a country name
-        for country, code in self.COUNTRY_CODES.items():
-            if country in location_lower or location_lower in country:
-                return code
-        
-        return self.DEFAULT_COUNTRY
-    
-    def search_products(self, query: str, num_results: int = 10, location: Optional[str] = None) -> List[Product]:
-        """
-        Search products using SerperDev API.
-        
-        Args:
-            query: Search query (e.g., "laptop gaming under 1500 dollars")
-            num_results: Number of results to return (default: 10)
-            location: Country or region (e.g., "canada", "france") - will set gl parameter
-            
-        Returns:
-            List of Product objects
-        """
-        if not self.api_key or self.api_key == "":
-            raise ValueError("SerperDev API key is required. Set SERPER_API_KEY in .env")
-        
-        headers = {
-            "X-API-KEY": self.api_key,
-            "Content-Type": "application/json"
-        }
-        
-        # Get country code for geographic targeting
-        country_code = self._get_country_code(location)
-        
-        # Shopping results only: web pages have no price or picture and are not offers.
-        response = requests.post(
-            self.shopping_url,
-            json={"q": query, "num": num_results, "gl": country_code, "hl": "en"},
-            headers=headers,
-            timeout=10
-        )
-        response.raise_for_status()
 
-        return [
-            Product(
-                name=item.get("title", ""),
-                price=item.get("price", ""),
-                description=item.get("snippet", ""),
-                link=item.get("link", ""),
-                platform=item.get("source") or self._extract_platform(item.get("link", "")),
-                image=item.get("imageUrl")
-            )
-            for item in response.json().get("shopping", [])[:num_results]
-        ]
-    
-    def _extract_platform(self, url: str) -> str:
-        """Extract platform name from URL."""
-        if not url:
-            return "Unknown"
-        
-        url_lower = url.lower()
-        
-        if "amazon" in url_lower:
-            return "Amazon"
-        elif "ebay" in url_lower:
-            return "eBay"
-        elif "walmart" in url_lower:
-            return "Walmart"
-        elif "bestbuy" in url_lower:
-            return "Best Buy"
-        elif "target" in url_lower:
-            return "Target"
-        elif "newegg" in url_lower:
-            return "Newegg"
-        else:
-            # Extract domain name
-            try:
-                from urllib.parse import urlparse
-                domain = urlparse(url).netloc
-                # Remove www. and get main domain
-                domain = domain.replace("www.", "").split(".")[0]
-                return domain.capitalize()
-            except:
-                return "Unknown"
+def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int = 1) -> List[Product]:
+    """Priced offers inside the budget. `below` is an extra ceiling, for "something cheaper"."""
+    ceiling = below or query.max_price
+    text = query.text + (f" under ${ceiling:.0f}" if ceiling else "")
+    found = _post("shopping", {"q": text, "num": 40, "page": page, "gl": query.country, "hl": query.language})
+    offers = []
+    for item in found.get("shopping", []):
+        price = str(item.get("price") or "").removesuffix(" now")
+        value = amount(price)
+        if not value or not item.get("title"):
+            continue
+        if (below and value >= below) or (query.max_price and value > query.max_price):
+            continue
+        if query.min_price and value < query.min_price:
+            continue
+        shop = item.get("source") or ""
+        # Google often lists an offer without any link: a search for that exact item stands in for it.
+        search = {"udm": 28, "gl": query.country, "q": f"{item['title']} {shop}".strip()}
+        offers.append(Product(
+            name=item["title"],
+            price=price,
+            amount=value,
+            link=item.get("link") or f"https://www.google.com/search?{urlencode(search)}",
+            platform=shop,
+            image=item.get("imageUrl"),
+            rating=item.get("rating"),
+            reviews=item.get("ratingCount"),
+            delivery=item.get("delivery"),
+        ))
+    return offers
 
+
+def _words(text: str) -> List[str]:
+    return re.findall(r"[^\W_]+", text.lower())
+
+
+def _same_product(name: str, title: str, path: str) -> bool:
+    wanted = _words(name)[:8]
+    page = set(_words(title)) | set(_words(path))
+    if (set(_words(name)) ^ page) & VARIANTS:
+        return False
+    if any(word not in page for word in wanted if any(c.isdigit() for c in word)):
+        return False
+    return sum(word in page for word in wanted) >= 0.6 * len(wanted)
+
+
+def shop_page(offer: Product, country: str) -> Optional[str]:
+    """The offer's page on the shop's own site, or None when no result is clearly that product."""
+    shop = re.sub(r"\b(canada|marketplace|ca|com)\b", " ", offer.platform.split(" - ")[0].lower())
+    shop = "".join(_words(shop))
+    if not shop:
+        return None
+    found = _post("search", {"q": f"{offer.name} {offer.platform}", "num": 10, "gl": country})
+    for result in found.get("organic", []):
+        url = urlsplit(result["link"])
+        if url.scheme != "https" or shop not in re.sub(r"[^a-z0-9]", "", url.netloc):
+            continue
+        if not LISTING.search(url.path) and _same_product(offer.name, result.get("title", ""), url.path):
+            return result["link"]
+    return None
