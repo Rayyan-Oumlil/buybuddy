@@ -48,7 +48,10 @@ export const BestOffer = ({ offer, art, action }) => {
         <ProductPicture image={offer.image} art={art} size={112} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-        <span className="deal">{t.best}</span>
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <span className="deal">{t.best}</span>
+          {offer.pick && <span className="deal ours">{t.pick}</span>}
+        </span>
         <b className="name" style={{ fontSize: 19 }}>{offer.name}</b>
         <About offer={offer} size={14} />
       </div>
@@ -79,6 +82,7 @@ export const OfferList = ({ offers, lowest, art }) => {
               <ProductPicture image={offer.image} art={art} size={40} />
             </div>
             <div style={{ minWidth: 0 }}>
+              {offer.pick && <span className="deal ours" style={{ marginBottom: 4 }}>{t.pick}</span>}
               <b className="name" style={{ fontSize: 14 }}>{offer.name}</b>
               <About offer={offer} size={13} />
             </div>

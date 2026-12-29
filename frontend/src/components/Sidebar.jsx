@@ -1,9 +1,9 @@
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { CircleUser, Pencil, Plus, Trash2 } from "lucide-react"
 
 import { switchLanguage, t } from "@/lib/text"
 import { Logo } from "./Logo"
 
-export const Sidebar = ({ className = "side", history, currentId, onHome, onNew, onOpen, onAll, onRename, onDelete }) => (
+export const Sidebar = ({ className = "side", history, currentId, email, onAccount, onHome, onNew, onOpen, onAll, onRename, onDelete }) => (
   <aside className={className}>
     <Logo onClick={onHome} />
     <button className="btn new" onClick={onNew}>
@@ -32,5 +32,11 @@ export const Sidebar = ({ className = "side", history, currentId, onHome, onNew,
     </div>
     <button className="btn new" style={{ border: 0, margin: 0 }} onClick={onAll}>{t.allSearches}</button>
     <button className="btn new" style={{ border: 0, margin: 0 }} onClick={switchLanguage}>{t.other}</button>
+    {email !== undefined && (
+      <button className="btn new" style={{ border: 0, margin: 0 }} onClick={onAccount} title={email ?? undefined}>
+        <CircleUser size={18} aria-hidden="true" style={{ flex: "none" }} />
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{email ?? t.signIn}</span>
+      </button>
+    )}
   </aside>
 )

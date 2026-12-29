@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react"
-import { Menu, Plus } from "lucide-react"
+import { Menu, Plus, Share2 } from "lucide-react"
 
+import { Account } from "./components/Account"
 import { Chat } from "./components/Chat"
 import { HistoryDialog } from "./components/HistoryDialog"
 import { Landing, NotFound } from "./components/Landing"
+import { Privacy } from "./components/Privacy"
 import { Searches } from "./components/Searches"
+import { ShareDialog } from "./components/ShareDialog"
+import { Shared } from "./components/Shared"
 import { Sidebar } from "./components/Sidebar"
+import { useAccount } from "./hooks/useAccount"
 import { useChat } from "./hooks/useChat"
 import { useHistory } from "./hooks/useHistory"
 import { useRoute } from "./hooks/useRoute"
@@ -19,7 +24,9 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [task, setTask] = useState(null)
   const chat = useChat()
-  const history = useHistory(chat.answered)
+  const [sharing, setSharing] = useState(false)
+  const account = useAccount()
+  const history = useHistory(chat.answered, account.email)
 
   useEffect(() => {
     api("/health")
@@ -53,11 +60,33 @@ function App() {
   if (path === "/") {
     return (
       <div className="w">
-        <Landing onOpen={openApp} onSearch={search} onTry={tryExample} liveSearch={liveSearch} />
+        <Landing
+          onOpen={openApp}
+          onSearch={search}
+          onTry={tryExample}
+          onAccount={visit("/account")}
+          onPrivacy={visit("/privacy")}
+          email={account.email}
+          liveSearch={liveSearch}
+        />
       </div>
     )
   }
-  if (path !== "/app" && path !== "/searches") {
+  if (path === "/privacy") {
+    return (
+      <div className="w">
+        <Privacy onHome={visit("/")} />
+      </div>
+    )
+  }
+  if (path.startsWith("/s/")) {
+    return (
+      <div className="w">
+        <Shared id={path.slice(3)} onHome={visit("/")} onOpen={newSearch} />
+      </div>
+    )
+  }
+  if (!["/app", "/searches", "/account"].includes(path)) {
     return (
       <div className="w">
         <NotFound onHome={visit("/")} onOpen={openApp} />
@@ -72,6 +101,8 @@ function App() {
   const sidebar = {
     history,
     currentId: path === "/app" ? chat.sessionId : null,
+    email: account.email,
+    onAccount: visit("/account"),
     onHome: visit("/"),
     onNew: newSearch,
     onOpen: openSearch,
@@ -79,9 +110,14 @@ function App() {
     onRename: ask("rename"),
     onDelete: ask("delete"),
   }
-  const heading =
-    path === "/searches" ? t.searches : chat.messages.find((m) => m.role === "user")?.content || t.newSearch
+  const question = chat.messages.find((m) => m.role === "user")?.content
+  const heading = { "/searches": t.searches, "/account": t.yourAccount }[path] ?? (question || t.newSearch)
+  const canShare = path === "/app" && chat.sessionId && !chat.isLoading && chat.messages.some((m) => m.products?.length > 0)
 
+  const leave = async (action, form) => {
+    await account.leave(action, form)
+    chat.startNewConversation()
+  }
   const remove = async (id) => {
     await history.remove(id)
     if (id === chat.sessionId) chat.startNewConversation()
@@ -103,17 +139,26 @@ function App() {
               <Menu size={22} aria-hidden="true" />
             </button>
             <span className="sp m" style={{ overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", minWidth: 0 }}>{heading}</span>
+            {canShare && (
+              <button className="btn" onClick={() => setSharing(true)}>
+                <Share2 size={17} aria-hidden="true" />
+                {t.share}
+              </button>
+            )}
             <button className="btn icon ph" aria-label={t.newSearch} onClick={newSearch}>
               <Plus size={22} aria-hidden="true" />
             </button>
           </div>
           {path === "/searches" ? (
             <Searches history={history} onOpen={openSearch} onRename={ask("rename")} onDelete={ask("delete")} />
+          ) : path === "/account" ? (
+            <Account account={account} onDone={openApp} onLeave={leave} onPrivacy={visit("/privacy")} />
           ) : (
             <Chat chat={chat} liveSearch={liveSearch} />
           )}
         </main>
       </div>
+      {sharing && <ShareDialog sessionId={chat.sessionId} onClose={() => setSharing(false)} />}
       {task && <HistoryDialog task={task} onRename={history.rename} onDelete={remove} onClose={() => setTask(null)} />}
     </div>
   )

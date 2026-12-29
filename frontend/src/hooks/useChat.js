@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "@/lib/api"
 import { currentSession, rememberSession, setCurrentSession } from "@/lib/ownSessions"
 import { EXAMPLES } from "@/lib/exampleResult"
+import { language } from "@/lib/text"
 
 const problem = (error) => {
   console.error("Request failed:", error)
   return { content: "", products: [], error: error.code }
 }
 
-const toMessages = (turns) =>
+export const toMessages = (turns) =>
   turns.flatMap(({ id, message, reply, products }) => [
     { id: `${id}-user`, role: "user", content: message },
     { id: `${id}-reply`, role: "assistant", content: reply, products },
@@ -51,7 +52,7 @@ export const useChat = () => {
 
       let reply
       try {
-        const data = await api("/chat", { method: "POST", body: { message: content, session_id: session.current, action } })
+        const data = await api("/chat", { method: "POST", body: { message: content, session_id: session.current, action, language } })
         rememberSession(data.session_id)
         setAnswered((count) => count + 1)
         if (turn.current !== mine) return

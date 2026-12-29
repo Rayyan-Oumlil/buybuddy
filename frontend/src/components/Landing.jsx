@@ -7,7 +7,7 @@ import { AskBar } from "./AskBar"
 import { Logo, Tag } from "./Logo"
 import { BestOffer, OfferList } from "./Offers"
 
-export const Landing = ({ onOpen, onSearch, onTry, liveSearch }) => {
+export const Landing = ({ onOpen, onSearch, onTry, onAccount, onPrivacy, email, liveSearch }) => {
   const [shown, setShown] = useState("headphones")
   const { offers } = summarize(EXAMPLES[shown].products)
 
@@ -18,6 +18,7 @@ export const Landing = ({ onOpen, onSearch, onTry, liveSearch }) => {
         <span className="sp" />
         <a className="btn hide" href="#how" style={{ border: 0 }}>{t.how}</a>
         <button className="btn" onClick={switchLanguage} style={{ border: 0 }}>{t.other}</button>
+        {email !== undefined && <button className="btn hide" onClick={onAccount} style={{ border: 0 }}>{email ? t.yourAccount : t.signIn}</button>}
         <button className="btn solid" onClick={onOpen}>{t.openApp}</button>
       </header>
 
@@ -81,21 +82,22 @@ export const Landing = ({ onOpen, onSearch, onTry, liveSearch }) => {
 
       <footer className="nav m" style={{ fontSize: 13 }}>
         <span className="sp">BuyBuddy</span>
+        <button className="btn" onClick={onPrivacy} style={{ border: 0, fontSize: 13, color: "inherit" }}>{t.privacy}</button>
         <span>{t.demo}</span>
       </footer>
     </>
   )
 }
 
-export const NotFound = ({ onHome, onOpen }) => (
+export const NotFound = ({ onHome, onOpen, title = t.lost, text = t.lostText }) => (
   <>
     <header className="nav">
       <Logo onClick={onHome} />
     </header>
     <main className="hero" style={{ paddingTop: 110 }}>
       <Tag size={150} mood="sleep" />
-      <h1 className="d" style={{ fontSize: 44 }}>{t.lost}</h1>
-      <p className="m">{t.lostText}</p>
+      <h1 className="d" style={{ fontSize: 44 }}>{title}</h1>
+      <p className="m">{text}</p>
       <button className="btn go" onClick={onOpen}>{t.open}</button>
     </main>
   </>

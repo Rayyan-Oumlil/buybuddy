@@ -13,23 +13,23 @@ const when = (value) => {
   return date.toLocaleDateString(`${language}-CA`, { month: "short", day: "numeric" })
 }
 
-// The searches this browser made. "changed" grows when there is a new answer.
-export const useHistory = (changed) => {
+// The searches of the account, or without one, those this browser made. "changed" grows when there is a new answer.
+export const useHistory = (changed, email) => {
   const [items, setItems] = useState([])
   const [failed, setFailed] = useState(false)
 
   const reload = useCallback(async () => {
+    if (email === undefined) return
     const ids = ownSessions()
-    if (ids.length === 0) return
     try {
-      const found = await api("/history", { params: { ids: ids.join(",") } })
+      const found = email || ids.length ? await api("/history", { params: email ? undefined : { ids: ids.join(",") } }) : []
       setItems(found.map((item) => ({ ...item, when: when(item.at) })))
       setFailed(false)
     } catch (error) {
       console.error("Error loading history:", error)
       setFailed(true)
     }
-  }, [])
+  }, [email])
 
   useEffect(() => {
     reload()

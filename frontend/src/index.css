@@ -21,6 +21,7 @@ body{margin:0}*{box-sizing:border-box}h1,h2,h3,p{margin:0}a{color:inherit;text-d
 .pic{display:grid;place-items:center;height:140px;border-radius:10px;background:#F1F1EC}
 .thumb{display:grid;place-items:center;width:56px;height:56px;border-radius:10px;background:#F1F1EC}
 .deal{display:inline-block;align-self:flex-start;background:#E2F3E8;color:#085236;border-radius:6px;padding:4px 9px;font-size:12px;font-weight:700}
+.ours{background:#141414;color:#fff}
 .list{border:1px solid #E6E6E1;border-radius:16px;overflow:hidden;background:#fff}
 .line{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:10px 14px;border-top:1px solid #E6E6E1}.line:first-child{border-top:0}
 .sec{max-width:960px;margin:0 auto;padding:88px 24px 0}
@@ -42,6 +43,9 @@ body{margin:0}*{box-sizing:border-box}h1,h2,h3,p{margin:0}a{color:inherit;text-d
 .ex{display:inline-block;align-self:flex-start;background:#FFF1CC;color:#634400;border-radius:6px;padding:4px 9px;font-size:12px;font-weight:700}
 .dock{padding:10px 24px 18px;display:flex;flex-direction:column;align-items:center;gap:10px}.dock .ask{max-width:800px}.dock .chips{flex-wrap:nowrap;scrollbar-width:none;justify-content:safe center;width:100%;max-width:800px;overflow-x:auto}.dock .btn:not(.send){flex:none;border-radius:999px}
 .sk{border-radius:16px;background:#F1F1EC;animation:pulse 1.4s ease-in-out infinite}
+.form{display:flex;flex-direction:column;gap:14px}.form label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}.form .field{font-weight:400;font-size:16px}
+.text{border:0;background:none;padding:0;min-height:44px;color:#0B6B45;font-weight:600;font-size:14px;text-align:left}.text:hover{text-decoration:underline}
+.code{font-family:ui-monospace,Consolas,monospace;font-size:19px;letter-spacing:.04em;background:#F6F6F3;border:1px solid #E6E6E1;border-radius:10px;padding:14px;text-align:center;overflow-wrap:anywhere;user-select:all}
 .field{width:100%;min-height:48px;border-radius:10px;border:1px solid #CFCFC8;background:#fff;padding:0 16px}
 .veil{position:absolute;inset:0;background:#14141470;display:grid;place-items:center;padding:20px;z-index:5}
 .ph,.drawer{display:none}

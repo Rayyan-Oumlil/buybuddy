@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 
-import { byRating, summarize } from "@/lib/format"
 import { EXAMPLES } from "@/lib/exampleResult"
 import { t } from "@/lib/text"
 import { AskBar } from "./AskBar"
 import { Tag } from "./Logo"
-import { BestOffer, OfferList, PriceLine } from "./Offers"
 import { Art } from "./ProductPicture"
+import { Reply } from "./Reply"
 
 const Working = () => {
   const [step, setStep] = useState(0)
@@ -32,59 +31,6 @@ const Working = () => {
   )
 }
 
-const ExampleChips = ({ onExample }) => (
-  <div className="chips" style={{ justifyContent: "flex-start" }}>
-    {Object.entries(EXAMPLES).map(([key, example]) => (
-      <button className="btn" key={key} onClick={() => onExample(key)}>{example.label}</button>
-    ))}
-  </div>
-)
-
-const Problem = ({ title, text, mood, fill, children }) => (
-  <div className="card" role="alert" style={{ alignItems: "flex-start" }}>
-    <Tag size={72} mood={mood} fill={fill} />
-    <h3 className="d" style={{ fontSize: 22 }}>{title}</h3>
-    <p className="m" style={{ lineHeight: 1.6 }}>{text}</p>
-    {children}
-  </div>
-)
-
-const Reply = ({ message, question, rated, onRetry, onExample }) => {
-  if (message.error) {
-    const paused = message.error === "paused"
-    return (
-      <Problem title={paused ? t.pausedTitle : t.problem} mood="sleep" fill={paused ? undefined : "#C2413A"} text={t.errors[message.error] ?? t.errors.search_failed}>
-        {question && !paused && <button className="btn solid" onClick={() => onRetry(question.content, question.action)}>{t.retry}</button>}
-        {["paused", "daily_limit", "assistant_limit"].includes(message.error) && <ExampleChips onExample={onExample} />}
-      </Problem>
-    )
-  }
-
-  const summary = summarize(message.products)
-  const [best, ...rest] = summary.offers
-  const art = message.isExample ? message.id.split("-")[0] : undefined
-  const text = message.content || (message.isExample && t.exampleReply(best.platform, summary.gap))
-
-  return (
-    <>
-      {text && (
-        <div className="say">
-          <Tag size={32} />
-          <span style={{ whiteSpace: "pre-wrap" }}>{text}</span>
-        </div>
-      )}
-      {best && (
-        <>
-          <PriceLine summary={summary} isExample={message.isExample} />
-          <BestOffer offer={best} art={art} />
-          <OfferList offers={rated ? byRating(rest) : rest} lowest={best} art={art} />
-          {!message.isExample && <p className="m" style={{ fontSize: 13 }}>{t.checkPrice}</p>}
-        </>
-      )}
-    </>
-  )
-}
-
 export const Chat = ({ chat, liveSearch }) => {
   const { messages, isLoading, sendMessage, showExample } = chat
   const [rated, setRated] = useState(false)
@@ -94,6 +40,8 @@ export const Chat = ({ chat, liveSearch }) => {
   // The buttons work on the last offers shown, even when the latest answer is only text.
   const hasResults = messages.some((m) => m.products?.length > 0 && !m.isExample)
   const failed = Boolean(messages[messages.length - 1]?.error)
+  // A button that was just used would only repeat the same search.
+  const lastSearch = messages[messages.findLastIndex((m) => m.products?.length > 0) - 1]?.content
 
   useEffect(() => {
     // The question goes to the top, so an answer is read from its beginning.
@@ -153,6 +101,8 @@ export const Chat = ({ chat, liveSearch }) => {
           <div className="chips">
             <button className="btn" onClick={() => sendMessage(t.cheaper, "cheaper")}>{t.cheaper}</button>
             <button className="btn" onClick={() => sendMessage(t.others, "others")}>{t.others}</button>
+            {lastSearch !== t.newOnly && <button className="btn" onClick={() => sendMessage(t.newOnly, "new")}>{t.newOnly}</button>}
+            {lastSearch !== t.usedOnly && <button className="btn" onClick={() => sendMessage(t.usedOnly, "used")}>{t.usedOnly}</button>}
             <button className="btn" onClick={() => setRated((now) => !now)}>{rated ? t.byPrice : t.byRating}</button>
           </div>
         )}

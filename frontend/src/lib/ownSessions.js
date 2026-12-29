@@ -1,4 +1,4 @@
-// There are no accounts: the ids of the searches made in this browser are kept here.
+// Without an account, these ids are the only way back to the searches made in this browser.
 const OWN = "buybuddy.sessions"
 const CURRENT = "buybuddy.current"
 
