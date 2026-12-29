@@ -4,7 +4,13 @@ An intelligent product search service that allows users to specify what they wan
 
 BuyBuddy leverages AI agents to understand user queries, research products, compare prices, and provide intelligent shopping recommendations.
 
-![The chat screen](docs/screenshot.png)
+![BuyBuddy: the landing page, then offers ranked with the cheapest first](docs/demo.gif)
+
+| Results | Phone |
+|---|---|
+| <img src="docs/screenshot.png" alt="Offers ranked by price, the cheapest highlighted" width="640"> | <img src="docs/screenshot-phone.png" alt="The same results on a phone" width="200"> |
+
+The shops and prices in these pictures are made-up examples.
 
 ## ✨ Features
 
@@ -17,7 +23,7 @@ BuyBuddy leverages AI agents to understand user queries, research products, comp
 ## 🚀 Tech Stack
 
 - **Backend**: FastAPI (Python)
-- **Frontend**: React + Vite + TailwindCSS
+- **Frontend**: React + Vite
 - **API de recherche**: SerperDev (products with prices)
 - **LLM**: Multi-provider support (Ollama, DeepSeek, OpenAI) - easily swappable
 - **Agents**: Query Understanding + Product Researcher + Price Comparator + Conversation Handler
