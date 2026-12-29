@@ -24,6 +24,7 @@ If nothing fits, "keep" is [].
 Judge each offer from its title and shop at first sight, without comparing or double-checking.
 
 "reply" is one short, simple sentence in the shopper's language: which of the offers you kept you would pick, and its main reason. Use only facts from the list. Plain text, no links, no greeting, no count of offers. If the cheap ones are refurbished or used, say so.
+Recommend the best value. Between offers of the same product, that is the cheapest one from a shop buyers know: the rating is about the product, not the shop, so it is never a reason to pay more for the same thing. Recommend a dearer offer only when what you get is better, such as a better version, or new instead of refurbished, and say what is better.
 "pick" is the number of the one offer your reply recommends, or null when it recommends none."""
 
 
