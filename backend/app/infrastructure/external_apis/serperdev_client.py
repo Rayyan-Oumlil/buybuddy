@@ -26,9 +26,11 @@ class SerperDevClient:
         "mexico": "mx",
     }
     
+    # Google Shopping in the US lists nothing for brands not sold there (e.g. Huawei).
+    DEFAULT_COUNTRY = "ca"
+
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key or settings.serper_api_key
-        self.base_url = "https://google.serper.dev/search"
         self.shopping_url = "https://google.serper.dev/shopping"
     
     def _get_country_code(self, location: Optional[str] = None) -> str:
@@ -39,10 +41,10 @@ class SerperDevClient:
             location: Country name in lowercase (e.g., "canada", "france")
             
         Returns:
-            ISO country code (e.g., "ca", "fr") or "us" as default
+            ISO country code (e.g., "ca", "fr") or "ca" as default
         """
         if not location:
-            return "us"  # Default to US
+            return self.DEFAULT_COUNTRY
         
         location_lower = location.lower().strip()
         
@@ -55,8 +57,7 @@ class SerperDevClient:
             if country in location_lower or location_lower in country:
                 return code
         
-        # If no match, default to US
-        return "us"
+        return self.DEFAULT_COUNTRY
     
     def search_products(self, query: str, num_results: int = 10, location: Optional[str] = None) -> List[Product]:
         """
@@ -81,105 +82,26 @@ class SerperDevClient:
         # Get country code for geographic targeting
         country_code = self._get_country_code(location)
         
-        products = []
-        
-        # Try Shopping endpoint first (better for products with prices)
-        try:
-            shopping_payload = {
-                "q": query,
-                "num": num_results,
-                "gl": country_code,  # Geographic location (country code)
-                "hl": "en"
-            }
-            
-            shopping_response = requests.post(
-                self.shopping_url, 
-                json=shopping_payload, 
-                headers=headers,
-                timeout=10
+        # Shopping results only: web pages have no price or picture and are not offers.
+        response = requests.post(
+            self.shopping_url,
+            json={"q": query, "num": num_results, "gl": country_code, "hl": "en"},
+            headers=headers,
+            timeout=10
+        )
+        response.raise_for_status()
+
+        return [
+            Product(
+                name=item.get("title", ""),
+                price=item.get("price", ""),
+                description=item.get("snippet", ""),
+                link=item.get("link", ""),
+                platform=item.get("source") or self._extract_platform(item.get("link", "")),
+                image=item.get("imageUrl")
             )
-            shopping_response.raise_for_status()
-            shopping_data = shopping_response.json()
-            
-            # Parse shopping results (these have prices!)
-            # SerperDev shopping endpoint returns results in "shopping" array
-            if "shopping" in shopping_data:
-                for item in shopping_data["shopping"]:
-                    # Use "source" field for platform if available, otherwise extract from link
-                    platform = item.get("source", "")
-                    if not platform:
-                        platform = self._extract_platform(item.get("link", ""))
-                    
-                    product = Product(
-                        name=item.get("title", ""),
-                        price=item.get("price", ""),  # Price is directly in "price" field
-                        description=item.get("snippet", ""),
-                        link=item.get("link", ""),
-                        platform=platform,
-                        image=item.get("imageUrl", "") if "imageUrl" in item else None
-                    )
-                    products.append(product)
-        except Exception as e:
-            # If shopping endpoint fails, fall back to regular search
-            pass
-        
-        # If we don't have enough results, try regular search
-        if len(products) < num_results:
-            try:
-                search_payload = {
-                    "q": f"{query} shopping buy",
-                    "num": num_results - len(products),
-                    "gl": country_code,  # Use same country code
-                    "hl": "en"
-                }
-                
-                search_response = requests.post(
-                    self.base_url, 
-                    json=search_payload, 
-                    headers=headers,
-                    timeout=10
-                )
-                search_response.raise_for_status()
-                search_data = search_response.json()
-                
-                # Parse shopping results from regular search
-                if "shopping" in search_data:
-                    for item in search_data["shopping"]:
-                        # Check if we already have this product (by link or title)
-                        if not any(p.link == item.get("link") or p.name == item.get("title") for p in products):
-                            platform = item.get("source", "")
-                            if not platform:
-                                platform = self._extract_platform(item.get("link", ""))
-                            
-                            product = Product(
-                                name=item.get("title", ""),
-                                price=item.get("price", ""),
-                                description=item.get("snippet", ""),
-                                link=item.get("link", ""),
-                                platform=platform,
-                                image=item.get("imageUrl", "") if "imageUrl" in item else None
-                            )
-                            products.append(product)
-                
-                # Parse organic results if we still need more
-                if len(products) < num_results and "organic" in search_data:
-                    for item in search_data["organic"]:
-                        # Check if we already have this product
-                        if not any(p.link == item.get("link") for p in products):
-                            product = Product(
-                                name=item.get("title", ""),
-                                description=item.get("snippet", ""),
-                                link=item.get("link", ""),
-                                platform=self._extract_platform(item.get("link", "")),
-                                image=item.get("imageUrl") if "imageUrl" in item else None
-                            )
-                            products.append(product)
-                            if len(products) >= num_results:
-                                break
-            except Exception as e:
-                raise Exception(f"Error searching products: {str(e)}")
-        
-        return products[:num_results]  # Limit to requested number
+            for item in response.json().get("shopping", [])[:num_results]
+        ]
     
     def _extract_platform(self, url: str) -> str:
         """Extract platform name from URL."""
