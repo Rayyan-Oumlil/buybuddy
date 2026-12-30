@@ -21,7 +21,7 @@ Without a current search, "cheaper" and "others" become "reply": ask what they a
 - "text": what to type into Google Shopping in the target country: product, brand, features, corrected spelling. No price, and no word for new or used. Use the shopper's language if it is English or French, otherwise English.
 - "min_price", "max_price": numbers exactly as given, or null.
 - "country": two-letter code of the country to buy in. "ca" unless they name another place; a price in euros with no place means "fr".
-- "language": two-letter code of the language the shopper writes in.
+- "language": two-letter code of the language the shopper writes in. A product or brand name alone shows none: use the site language.
 - "condition": "new" or "used" (also for refurbished) when they ask for it, otherwise null.
 
 "reply" is one or two short sentences, plain text, in the shopper's language.
@@ -42,7 +42,7 @@ class Understanding(BaseModel):
         return self
 
 
-def understand(message: str, past: List[Turn]) -> Understanding:
+def understand(message: str, past: List[Turn], language: str) -> Understanding:
     current = next((turn for turn in reversed(past) if turn.products), None)
     lines = []
     for turn in past[-4:]:
@@ -50,7 +50,7 @@ def understand(message: str, past: List[Turn]) -> Understanding:
         lines += [f"Shown: {p.name} | {p.price} | {p.platform} | rating {p.rating} from {p.reviews} reviews" for p in turn.products]
     if current:
         lines.append(f"Current search: {current.query.model_dump_json()}")
-    prompt = "\n".join([*lines, f"New message: {message}"])
+    prompt = "\n".join([f"Site language: {language}", *lines, f"New message: {message}"])
     result = Understanding.model_validate(get_llm_provider().generate_json(prompt, system_prompt=SYSTEM))
     if result.intent in ("cheaper", "others") and not current:
         raise RuntimeError(f"The model asked for '{result.intent}' without a current search")

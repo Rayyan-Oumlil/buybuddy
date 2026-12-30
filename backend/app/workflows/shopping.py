@@ -78,7 +78,7 @@ def understand_node(state: State) -> State:
     guess = None if past else _guess(message, state["language"])
     with ThreadPoolExecutor(1) as pool:
         early = pool.submit(shopping_offers, guess, thorough=True) if guess else None
-        result = understand(message, past)
+        result = understand(message, past, state["language"])
         if result.intent == "reply":
             return {"intent": "reply", "reply": result.reply}
         query = result.query if result.intent == "search" else _last_search(past).query

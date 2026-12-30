@@ -50,6 +50,11 @@ class ShoppingTest(unittest.TestCase):
                 answer("button", past, action)
             self.assertEqual(post.call_count, 2, action)
 
+    def test_the_model_is_told_the_language_of_the_site(self):
+        with fakes([{"intent": "reply", "reply": "Bonjour"}]) as (model, _):
+            answer("salut", [], language="fr")
+        self.assertIn("Site language: fr", model.call_args.args[0])
+
     def test_the_early_search_still_respects_the_budget_that_was_understood(self):
         shops = [{"shopping": [item("Band", "$120"), item("Band", "$90", "eBay")]}]
         with fakes([SEARCH, {"keep": [0], "reply": ""}], shops) as (_, post):
