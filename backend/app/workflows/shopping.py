@@ -11,17 +11,17 @@ from app.agents.understand import understand
 from app.infrastructure import prices
 from app.infrastructure.conversations import recent_offers
 from app.infrastructure.external_apis.serperdev_client import shopping_offers
-from app.models.schemas import Action, Product, SearchQuery, Turn
+from app.models.schemas import Action, Product, SearchQuery, Turn, best_shown
 
 NOTHING = {
     "en": {
         "search": "No shop offer really matches that. Try another name, or a wider budget.",
-        "cheaper": "Nothing cheaper turned up. {price} is the lowest real price I found.",
+        "cheaper": "Nothing cheaper turned up. {price} is the lowest real price I've found so far.",
         "others": "That is everything I found for this search. Try another brand or budget.",
     },
     "fr": {
         "search": "Aucune offre ne correspond vraiment. Essayez un autre nom ou un budget plus large.",
-        "cheaper": "Rien de moins cher. {price} est le prix réel le plus bas que j'ai trouvé.",
+        "cheaper": "Rien de moins cher. {price} est le prix réel le plus bas trouvé jusqu'ici.",
         "others": "C'est tout ce que j'ai trouvé pour cette recherche. Essayez une autre marque ou un autre budget.",
     },
 }
@@ -93,7 +93,7 @@ def search_node(state: State) -> State:
         found = state.get("early") or shopping_offers(query)
         return {"offers": _merged([o for o in known if query.allows(o.amount)], found)}
     if state["intent"] == "cheaper":
-        below = _last_search(past).products[0].amount
+        below = best_shown(past).amount
         return {"offers": _merged([o for o in known if query.allows(o.amount, below)], shopping_offers(query, below=below))}
     seen = {offer.listing for turn in past for offer in turn.products}
     for page in (1, 2):
@@ -106,7 +106,7 @@ def search_node(state: State) -> State:
 
 def choose_node(state: State) -> State:
     query, offers, message, reply = state["query"], state["offers"], state["message"], ""
-    lowest = _last_search(state["past"]).products[0].price if state["intent"] == "cheaper" else ""
+    lowest = best_shown(state["past"]).price if state["intent"] == "cheaper" else ""
     if offers:
         about = f"{message} (every offer below is cheaper than the {lowest} shown before)" if lowest else message
         offers, reply = choose(about, query, offers)

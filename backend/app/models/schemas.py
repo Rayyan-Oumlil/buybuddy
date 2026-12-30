@@ -66,6 +66,17 @@ class Turn(BaseModel):
     usual: Optional[float] = Field(None, description="The usual lowest price of this product on earlier days")
 
 
+def best_shown(turns: List[Turn]) -> Optional[Product]:
+    """The cheapest offer shown for what is being searched now. "Show me others" comes back with dearer
+    ones, which must not count as the best price found."""
+    searches = [turn for turn in turns if turn.products]
+    if not searches:
+        return None
+    wanted = [(turn.query.text, turn.query.condition) for turn in searches]
+    offers = [offer for turn, asked in zip(searches, wanted) if asked == wanted[-1] for offer in turn.products]
+    return min(offers, key=lambda offer: offer.amount)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=500)
     session_id: Optional[UUID] = None

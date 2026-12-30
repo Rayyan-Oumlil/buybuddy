@@ -5,7 +5,7 @@ from sqlite3 import Row
 from typing import Any, Dict, List, Optional
 
 from app.core.database import get_db
-from app.models.schemas import Product, SearchQuery, Turn
+from app.models.schemas import Product, SearchQuery, Turn, best_shown
 
 
 def _turn(row: Row) -> Turn:
@@ -81,17 +81,20 @@ def summaries(session_ids: List[str]) -> List[Dict[str, Any]]:
         rows = conn.execute(
             f"SELECT * FROM conversations WHERE session_id IN ({marks}) ORDER BY id", session_ids
         ).fetchall()
-    found: Dict[str, Dict[str, Any]] = {}
+    searches: Dict[str, List[Row]] = {}
     for row in rows:
-        first = found.get(row["session_id"], {"title": row["custom_title"] or row["user_message"], "offer": None})
-        products = json.loads(row["products"] or "[]")
-        found[row["session_id"]] = {
-            "id": row["session_id"],
-            "title": first["title"],
-            "at": f"{row['timestamp'].replace(' ', 'T')}Z",
-            "offer": {"price": products[0]["price"], "image": products[0]["image"]} if products else first["offer"],
-        }
-    return [found[session_id] for session_id in session_ids if session_id in found]
+        searches.setdefault(row["session_id"], []).append(row)
+    found = []
+    for session_id in (s for s in session_ids if s in searches):
+        first, last = searches[session_id][0], searches[session_id][-1]
+        best = best_shown([_turn(row) for row in searches[session_id]])
+        found.append({
+            "id": session_id,
+            "title": first["custom_title"] or first["user_message"],
+            "at": f"{last['timestamp'].replace(' ', 'T')}Z",
+            "offer": {"price": best.price, "image": best.image} if best else None,
+        })
+    return found
 
 
 def rename(session_id: str, title: str) -> bool:

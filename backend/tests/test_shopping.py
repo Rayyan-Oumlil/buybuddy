@@ -193,6 +193,19 @@ class ShoppingTest(unittest.TestCase):
             products = answer("huawei band 11", []).products
         self.assertEqual(products[0].link, "https://www.google.com/search?udm=28&gl=ca&q=Huawei+Band+11+Amazon+CA")
 
+    def test_cheaper_means_cheaper_than_anything_shown_for_this_search(self):
+        past = [searched(offer("Band", "$60.99")), searched(offer("Band", "$108.68", "Best Buy"))]
+        with fakes(shops=[{"shopping": [item("Band", "$74"), item("Band", "$90", "Walmart")]}]):
+            turn = answer("Something cheaper", past, "cheaper")
+        self.assertEqual(turn.products, [])
+        self.assertIn("$60.99 is the lowest", turn.reply)
+
+    def test_the_list_says_from_the_lowest_price_of_the_current_search(self):
+        session = str(uuid4())
+        for turn in (searched(offer("Other", "$5"), text="strap"), searched(offer("Band", "$60")), searched(offer("Band", "$108"))):
+            conversations.save(session, turn)
+        self.assertEqual(conversations.summaries([session])[0]["offer"]["price"], "$60")
+
     def page_found(self, name, shop, *results):
         with fakes(), patch("app.infrastructure.external_apis.serperdev_client._post",
                             return_value={"organic": [{"link": link, "title": title} for link, title in results]}) as post:
