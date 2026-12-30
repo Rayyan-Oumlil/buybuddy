@@ -23,6 +23,12 @@ export const summarize = (products) => {
   }
 }
 
+// Whether an earlier answer of the conversation already showed a lower price than this one.
+export const cheaperShownBefore = (messages, index) => {
+  const lowest = ({ products = [] }) => Math.min(...products.map((offer) => offer.amount))
+  return messages.slice(0, index).some((earlier) => lowest(earlier) < lowest(messages[index]))
+}
+
 // How today's lowest price compares with the usual one. A few percent either way is not worth a remark.
 export const compareWithUsual = (lowest, usual) => {
   if (!usual) return null

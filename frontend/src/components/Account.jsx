@@ -37,7 +37,8 @@ const Form = ({ fields, submit, onSubmit, done, danger, children }) => {
   )
 }
 
-const email = { name: "email", type: "email", autoComplete: "username", maxLength: 254 }
+// The browser's own check accepts "me@host", which the server refuses.
+const email = { name: "email", type: "email", autoComplete: "username", maxLength: 254, pattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]+" }
 const known = { name: "password", type: "password", autoComplete: "current-password", maxLength: 128 }
 const chosen = { type: "password", autoComplete: "new-password", minLength: 8, maxLength: 128 }
 

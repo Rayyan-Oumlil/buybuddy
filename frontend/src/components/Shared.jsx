@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { api } from "@/lib/api"
+import { cheaperShownBefore } from "@/lib/format"
 import { t } from "@/lib/text"
 import { toMessages } from "@/hooks/useChat"
 import { NotFound } from "./Landing"
@@ -34,11 +35,11 @@ export const Shared = ({ id, onHome, onOpen }) => {
         <p className="ex">{t.sharedNote}</p>
         {!messages && !error && <div className="sk" role="status" aria-label={t.shareWait} style={{ height: 182 }} />}
         {error && <Reply message={{ error }} />}
-        {messages?.map((message) =>
+        {messages?.map((message, index) =>
           message.role === "user" ? (
             <div className="me" key={message.id}>{message.content}</div>
           ) : (
-            <Reply key={message.id} message={message} />
+            <Reply key={message.id} message={message} dearer={cheaperShownBefore(messages, index)} />
           )
         )}
       </main>

@@ -21,7 +21,7 @@ const Problem = ({ title, text, mood, fill, children }) => (
   </div>
 )
 
-export const Reply = ({ message, question, rated, onRetry, onExample }) => {
+export const Reply = ({ message, question, rated, dearer, onRetry, onExample }) => {
   if (message.error) {
     const paused = message.error === "paused"
     return (
@@ -51,7 +51,7 @@ export const Reply = ({ message, question, rated, onRetry, onExample }) => {
         <>
           <PriceLine summary={summary} isExample={message.isExample} country={message.country} />
           <UsualPrice best={best} usual={message.usual} />
-          <BestOffer offer={best} art={art} country={message.country} />
+          <BestOffer offer={best} art={art} country={message.country} label={dearer ? t.bestHere : t.best} />
           <OfferList offers={rest} lowest={best} art={art} country={message.country} />
           {!message.isExample && <p className="m" style={{ fontSize: 13 }}>{t.checkPrice}</p>}
         </>

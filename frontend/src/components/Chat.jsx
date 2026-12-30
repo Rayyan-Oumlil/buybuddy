@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import { EXAMPLES } from "@/lib/exampleResult"
+import { cheaperShownBefore } from "@/lib/format"
 import { t } from "@/lib/text"
 import { AskBar } from "./AskBar"
 import { Tag } from "./Logo"
@@ -88,6 +89,7 @@ export const Chat = ({ chat, liveSearch }) => {
                 message={message}
                 question={messages[index - 1]}
                 rated={rated}
+                dearer={cheaperShownBefore(messages, index)}
                 onRetry={sendMessage}
                 onExample={showExample}
               />

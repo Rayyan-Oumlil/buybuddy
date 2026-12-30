@@ -49,7 +49,7 @@ const About = ({ offer, size }) => (
   </div>
 )
 
-export const BestOffer = ({ offer, art, action, country }) => {
+export const BestOffer = ({ offer, art, action, country, label = t.best }) => {
   const link = safeLink(offer.link)
   return (
     <div className="best">
@@ -58,7 +58,7 @@ export const BestOffer = ({ offer, art, action, country }) => {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
         <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <span className="deal">{t.best}</span>
+          <span className="deal">{label}</span>
           {offer.pick && <span className="deal ours">{t.pick}</span>}
           <Heart offer={offer} />
         </span>

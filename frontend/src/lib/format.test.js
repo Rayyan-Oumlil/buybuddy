@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { byRating, compareWithUsual, formatLike, safeLink, shortNumber, summarize } from "./format.js"
+import { byRating, cheaperShownBefore, compareWithUsual, formatLike, safeLink, shortNumber, summarize } from "./format.js"
 import { RATES, withTax } from "./tax.js"
 import { texts } from "./text.js"
 
@@ -27,6 +27,11 @@ test("a single price claims no gap and draws no line", () => {
 test("thousands of good reviews beat one perfect review, and unrated comes last", () => {
   const names = byRating([{ name: "none" }, { name: "one", rating: 5, reviews: 1 }, { name: "many", rating: 4.8, reviews: 5000 }])
   assert.deepEqual(names.map((o) => o.name), ["many", "one", "none"])
+})
+
+test("a dearer answer is not called the best price", () => {
+  const messages = [{ products: [{ amount: 60 }] }, { content: "Show me others" }, { products: [{ amount: 108 }] }, { products: [{ amount: 40 }] }]
+  assert.deepEqual([0, 2, 3].map((index) => cheaperShownBefore(messages, index)), [false, true, false])
 })
 
 test("review counts are short", () => {
