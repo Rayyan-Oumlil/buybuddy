@@ -1,9 +1,10 @@
 """Google Shopping and web results through serper.dev."""
 
 import re
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import unquote, urlencode, urlsplit
 
 import requests
 
@@ -12,7 +13,9 @@ from app.models.schemas import Product, SearchQuery, amount
 
 BASE = "https://google.serper.dev"
 
-# Pages that list many products instead of selling one.
+# How the big shops write the address of one product. Their other pages are lists, videos and articles.
+PRODUCT_PAGE = {"amazon": r"/(dp|gp/product)/", "bestbuy": r"/(product|produit)/", "walmart": r"/ip/", "ebay": r"/(itm|p)/"}
+# For the other shops: pages that list many products instead of selling one.
 LISTING = re.compile(r"/(s|b|c|search|browse|category|categorie|collections?|stores|shop/category|reviews)(/|$)")
 # Words that make a different product when only one of the two names has them.
 VARIANTS = {"pro", "plus", "max", "mini", "ultra", "lite", "air", "case", "strap", "refurbished", "wired"}
@@ -70,7 +73,9 @@ def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int
 
 
 def _words(text: str) -> List[str]:
-    return re.findall(r"[^\W_]+", text.lower())
+    """Without accents, so "écouteurs", "ecouteurs" and "%C3%A9couteurs" in an address are one word."""
+    plain = unicodedata.normalize("NFKD", unquote(text).lower())
+    return re.findall(r"[^\W_]+", "".join(c for c in plain if not unicodedata.combining(c)))
 
 
 def _same_product(name: str, title: str, path: str) -> bool:
@@ -87,13 +92,17 @@ def shop_page(offer: Product, country: str) -> Optional[str]:
     """The offer's page on the shop's own site, or None when no result is clearly that product."""
     shop = re.sub(r"\b(canada|marketplace|ca|com)\b", " ", offer.platform.split(" - ")[0].lower())
     shop = "".join(_words(shop))
-    if not shop:
+    name = _words(offer.name)
+    # "Ninja Air Fryer" fits a dozen models at a dozen prices: Google's own page for the offer is better.
+    if not shop or (len(name) < 4 and not any(c.isdigit() for c in "".join(name))):
         return None
     found = _post("search", {"q": f"{offer.name} {offer.platform}", "num": 10, "gl": country})
     for result in found.get("organic", []):
         url = urlsplit(result["link"])
         if url.scheme != "https" or shop not in re.sub(r"[^a-z0-9]", "", url.netloc):
             continue
-        if not LISTING.search(url.path) and _same_product(offer.name, result.get("title", ""), url.path):
+        rule = PRODUCT_PAGE.get(shop)
+        is_product = re.search(rule, url.path) if rule else not LISTING.search(url.path)
+        if is_product and _same_product(offer.name, result.get("title", ""), url.path):
             return result["link"]
     return None

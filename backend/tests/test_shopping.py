@@ -1,8 +1,10 @@
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from app.core.database import get_db, init_database
 from app.infrastructure import conversations
+from app.infrastructure.external_apis.serperdev_client import shop_page
 from app.models.schemas import amount
 from app.workflows.shopping import answer
 from tests.helpers import EMPTY, fakes, item, offer, searched
@@ -190,6 +192,39 @@ class ShoppingTest(unittest.TestCase):
         with fakes([SEARCH, {"keep": [0], "reply": ""}], [{"shopping": [linkless]}]):
             products = answer("huawei band 11", []).products
         self.assertEqual(products[0].link, "https://www.google.com/search?udm=28&gl=ca&q=Huawei+Band+11+Amazon+CA")
+
+    def page_found(self, name, shop, *results):
+        with fakes(), patch("app.infrastructure.external_apis.serperdev_client._post",
+                            return_value={"organic": [{"link": link, "title": title} for link, title in results]}) as post:
+            return shop_page(offer(name, "$10", shop), "ca"), post.call_count
+
+    def test_a_video_article_or_list_of_a_big_shop_is_not_the_product(self):
+        name = "Ninja Air Fryer Pro XL 6-in-1"
+        for shop, link in (
+            ("Amazon CA", "https://www.amazon.ca/vdp/018d2b367f2b"),
+            ("Best Buy Canada", "https://www.bestbuy.ca/en-ca/shop/appliances/best-ninja-air-fryer"),
+            ("Walmart.ca", "https://www.walmart.ca/fr/browse/friteuses/10018"),
+            ("eBay", "https://www.ebay.ca/sch/i.html"),
+        ):
+            self.assertIsNone(self.page_found(name, shop, (link, name))[0], link)
+
+    def test_the_product_page_of_a_big_shop_is_found(self):
+        name = "Ninja Air Fryer Pro XL 6-in-1"
+        for shop, link in (
+            ("Amazon CA", "https://www.amazon.ca/Ninja/dp/B0F8RGZLQ3"),
+            ("Best Buy Canada Marketplace", "https://www.bestbuy.ca/fr-ca/produit/ninja/19950436"),
+            ("Walmart.ca", "https://www.walmart.ca/fr/ip/ninja/6000"),
+            ("eBay - someone", "https://www.ebay.ca/itm/276997794466"),
+        ):
+            self.assertEqual(self.page_found(name, shop, (link, name))[0], link)
+
+    def test_accents_and_addresses_in_french_do_not_hide_the_page(self):
+        link = "https://boutique.ca/%C3%A9couteurs-st%C3%A9r%C3%A9o-r%C3%A9duction"
+        self.assertEqual(self.page_found("Ecouteurs stereo reduction active", "Boutique", (link, "Page"))[0], link)
+
+    def test_a_name_that_fits_many_products_is_not_guessed(self):
+        found = self.page_found("Ninja Air Fryer", "Amazon CA", ("https://www.amazon.ca/x/dp/B0", "Ninja Air Fryer"))
+        self.assertEqual(found, (None, 0))  # and no search credit is spent
 
     def test_prices_are_read_in_both_styles(self):
         for text, value in [("$1,299.99", 1299.99), ("1\u202f299,99 €", 1299.99), ("$1,299", 1299), ("$98.99", 98.99), ("1.299,00 €", 1299), ("", None), ("call us", None)]:
