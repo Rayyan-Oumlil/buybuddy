@@ -1,28 +1,28 @@
 # 🛒 BuyBuddy - Intelligent Shopping Agent
 
-An intelligent product search service that allows users to specify what they want to buy and finds corresponding products on the internet.
+Say what you want to buy. BuyBuddy searches online shops and puts the cheapest matching offer first.
 
-BuyBuddy leverages AI agents to understand user queries, research products, compare prices, and provide intelligent shopping recommendations.
+**Live:** https://buybuddy.rayyanoumlil.com
 
-![BuyBuddy: the landing page, then offers ranked with the cheapest first](docs/demo.gif)
+![BuyBuddy: a search, the offers with the cheapest first, the price with tax, then saved offers](docs/demo.gif)
 
 | Results | Phone |
 |---|---|
-| <img src="docs/screenshot.png" alt="Offers ranked by price, the cheapest highlighted" width="640"> | <img src="docs/screenshot-phone.png" alt="The same results on a phone" width="200"> |
+| <img src="docs/screenshot.png" alt="Offers ranked by price with tax, the cheapest highlighted and saved" width="640"> | <img src="docs/screenshot-phone.png" alt="The same results on a phone" width="200"> |
 
-The shops and prices in these pictures are made-up examples.
+The shops, prices, product drawings and account in these pictures are made-up examples.
 
 ## ✨ Features
 
 - 🔍 **Plain-language search** in English or French: a product, a budget, a condition, a country
-- ✅ **Offers are checked before they are shown**: straps, cases, wrong models, phone-plan prices and shops that ship from abroad are left out, so "best price" is the product itself
+- ✅ **Offers are checked before they are shown**: a model is told to drop straps, cases, wrong models, phone-plan prices and shops that ship from abroad. It can miss some, and unless you ask for new only, the cheapest offer may be used
 - 💬 **Follow-ups**: "something cheaper", "show me others", a new colour or budget, or a question about the offers shown
-- 🛍️ **Links to the shop's own page** when it can be identified, otherwise to the Google Shopping offer
+- 🛍️ **Links to the shop's own page** when it can be identified, otherwise to Google
 - 🏷️ **"Our pick"** next to the best price, and one-tap **new only / used only**
 - ❤️ **Saved offers** in your account, kept even when their search is deleted
-- 🧾 **Price with tax** for any Canadian province, and a note when a price is lower or higher than usual
+- 🧾 **Price with tax** for any Canadian province or territory, and a note comparing the best price with the usual one, once there are prices from three earlier days
 - 🔗 **Share a search** by a read-only link, frozen as it was
-- 👤 **Optional accounts**: the same searches on every device, no email sent, recovery code instead of a reset link
+- 👤 **Optional accounts**: the same searches on every device. Sign in with Google, or with email and password (no email is sent: a recovery code replaces the reset link)
 - 🌍 **English and French interface**, desktop and phone
 
 ## 🧠 How it works
@@ -31,9 +31,11 @@ A LangGraph workflow with three steps:
 
 1. **Understand** (LLM): is it a search, "cheaper", "others", or something to simply answer?
 2. **Search**: Google Shopping through serper.dev, filtered to the budget
-3. **Choose** (LLM): keep the offers that really are the product, and say how they differ
+3. **Choose** (LLM): keep the offers that really are the product, and say which one it would pick and why
 
-The follow-up buttons skip step 1. A short opening question is searched while step 1 still runs, and the result is used when the guess was right. A search is asked in three wordings (two for the follow-up buttons) and merged with offers checked in the last six hours, because Google shows different ones each time.
+Sorting by price is plain code, not the model.
+
+The follow-up buttons skip step 1. An opening question of two to eight words is searched while step 1 still runs, and the result is used when the guess was right. A search is asked in three wordings (two for "something cheaper" and "others") and merged with offers checked in the last six hours, because Google shows different ones each time.
 
 Offers are saved with each answer, so a reload shows exactly what was shown, and a repeated opening question is answered from the last six hours.
 
@@ -42,6 +44,7 @@ Offers are saved with each answer, so a reload shows exactly what was shown, and
 - **Backend**: FastAPI, LangGraph, SQLite
 - **Frontend**: React + Vite
 - **LLM**: Claude (API or subscription token), OpenAI, DeepSeek or Ollama
+- **Hosting**: web app on Vercel, API in Docker on a VPS
 
 ## 🏃 Quick Start
 
@@ -96,6 +99,14 @@ ANTHROPIC_MODEL=claude-opus-5-6
 
 # OpenAI (if LLM_PROVIDER=openai)
 OPENAI_API_KEY=your_openai_api_key
+
+# Claude subscription, for private use (if LLM_PROVIDER=claude)
+CLAUDE_CODE_OAUTH_TOKEN=your_token
+
+# Sign in with Google (optional, set both)
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# PUBLIC_URL=https://your-domain
 
 # Limits (optional)
 DAILY_REQUEST_LIMIT=200
@@ -177,9 +188,8 @@ frontend/src/
 
 Supported providers:
 - **Claude**: `anthropic` with an API key, or `claude` with a subscription token for private use
-- **Ollama**: Local LLM deployment (free, requires local setup)
-- **DeepSeek**: Cloud-based LLM (cost-effective)
-- **OpenAI**: GPT models (premium quality)
+- **Ollama**: a model running on your machine
+- **DeepSeek** and **OpenAI**: with an API key
 
 ## 📝 License
 
