@@ -26,30 +26,42 @@ class ShoppingTest(unittest.TestCase):
         self.assertEqual([p.price for p in turn.products], ["$74.99", "$78.99"])
         self.assertEqual(turn.reply, "Walmart is lowest.")
 
-    def test_a_search_takes_two_model_calls_and_two_shop_searches(self):
+    def test_a_search_takes_two_model_calls_and_three_shop_searches(self):
         with fakes([SEARCH, {"keep": [0], "reply": "ok"}], [{"shopping": [item("Band", "$50")]}]) as (model, post):
             answer("huawei band 11", [])
-        self.assertEqual((model.call_count, post.call_count), (2, 2))
+        self.assertEqual((model.call_count, post.call_count), (2, 3))
 
-    def test_an_offer_that_only_one_of_the_two_searches_finds_can_win(self):
+    def test_an_offer_that_only_one_of_the_searches_finds_can_win(self):
         shops = [({"shopping": [item("Band", "$74.99")]}, {"shopping": [item("Band", "$74.99"), item("Band", "$57.99", "Best Buy")]})]
         with fakes([SEARCH, {"keep": [0, 1], "reply": ""}], shops) as (_, post):
             turn = answer("huawei band 11", [])
         self.assertEqual([p.price for p in turn.products], ["$57.99", "$74.99"])
-        self.assertEqual({c.kwargs["json"]["q"] for c in post.call_args_list}, {"huawei band 11", "buy huawei band 11"})
+        self.assertEqual({c.kwargs["json"]["q"] for c in post.call_args_list}, {"huawei band 11", "buy huawei band 11", "huawei band 11 price"})
+
+    def test_a_price_only_the_third_wording_finds_can_win(self):
+        shops = [({"shopping": [item("Band", "$75")]}, EMPTY, {"shopping": [item("Band", "$59.99", "eBay")]})]
+        with fakes([SEARCH, {"keep": [0, 1], "reply": ""}], shops):
+            self.assertEqual(answer("huawei band 11", []).products[0].price, "$59.99")
+
+    def test_the_follow_up_buttons_stay_at_two_shop_searches(self):
+        past = [searched(offer("Band", "$74.99"))]
+        for action in ("cheaper", "others"):
+            with fakes([{"keep": [0], "reply": ""}], [{"shopping": [item("Band", "$60")]}]) as (_, post):
+                answer("button", past, action)
+            self.assertEqual(post.call_count, 2, action)
 
     def test_the_early_search_still_respects_the_budget_that_was_understood(self):
         shops = [{"shopping": [item("Band", "$120"), item("Band", "$90", "eBay")]}]
         with fakes([SEARCH, {"keep": [0], "reply": ""}], shops) as (_, post):
             turn = answer("huawei band 11 max 100", [])
-        self.assertEqual(([p.price for p in turn.products], post.call_count), (["$90"], 2))
+        self.assertEqual(([p.price for p in turn.products], post.call_count), (["$90"], 3))
 
     def test_a_wrong_guess_is_searched_again_properly(self):
         for query in ({"text": "huawei band 11", "country": "fr"}, {"text": "huawei band 11", "language": "fr"},
                       {"text": "huawei band 11", "condition": "used"}, {"text": "xiaomi band 9"}):
             with fakes([{"intent": "search", "query": query}, {"keep": [0], "reply": ""}], [{"shopping": [item("Band", "$50")]}]) as (_, post):
                 answer("huawei band 11", [])
-            self.assertEqual(post.call_count, 4, query)
+            self.assertEqual(post.call_count, 6, query)
 
     def test_only_a_short_opening_message_is_searched_early(self):
         for message, past in (("hello", []), ("a " * 9, []), ("is it waterproof", [searched(offer("Band", "$74.99"))])):

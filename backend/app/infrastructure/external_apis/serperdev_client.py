@@ -31,11 +31,14 @@ def _post(kind: str, payload: dict) -> dict:
     return response.json()
 
 
-def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int = 1) -> List[Product]:
+def shopping_offers(
+    query: SearchQuery, below: Optional[float] = None, page: int = 1, thorough: bool = False
+) -> List[Product]:
     """Priced offers inside the budget. `below` is an extra ceiling, for "something cheaper".
 
     One search shows only part of what Google knows, and the best price is often in the other part.
-    So the product is searched in two wordings at the same time and the results are merged.
+    So the product is searched in two wordings at the same time and the results are merged. A first search
+    is `thorough`: a third wording finds prices the other two miss. (Google's second page did not.)
     """
     french = query.language == "fr"
     ceiling = below or query.max_price
@@ -44,6 +47,8 @@ def shopping_offers(query: SearchQuery, below: Optional[float] = None, page: int
         wanted + (f" under ${ceiling:.0f}" if ceiling else ""),
         f"{'acheter' if french else 'buy'} {wanted}",
     ]
+    if thorough:
+        texts.append(f"{wanted} {'prix' if french else 'price'}")
     asked = {"num": 40, "page": page, "gl": query.country, "hl": query.language}
     with ThreadPoolExecutor(len(texts)) as pool:
         results = pool.map(lambda text: _post("shopping", {"q": text, **asked}).get("shopping", []), texts)

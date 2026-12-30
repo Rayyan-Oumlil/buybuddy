@@ -77,7 +77,7 @@ def understand_node(state: State) -> State:
     # The shops are searched while the model still reads the message: when the guess is right, that wait is gone.
     guess = None if past else _guess(message, state["language"])
     with ThreadPoolExecutor(1) as pool:
-        early = pool.submit(shopping_offers, guess) if guess else None
+        early = pool.submit(shopping_offers, guess, thorough=True) if guess else None
         result = understand(message, past)
         if result.intent == "reply":
             return {"intent": "reply", "reply": result.reply}
@@ -90,7 +90,7 @@ def search_node(state: State) -> State:
     query, past = state["query"], state["past"]
     known = recent_offers(query)
     if state["intent"] == "search":
-        found = state.get("early") or shopping_offers(query)
+        found = state.get("early") or shopping_offers(query, thorough=True)
         return {"offers": _merged([o for o in known if query.allows(o.amount)], found)}
     if state["intent"] == "cheaper":
         below = best_shown(past).amount

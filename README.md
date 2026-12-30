@@ -33,7 +33,7 @@ A LangGraph workflow with three steps:
 2. **Search**: Google Shopping through serper.dev, filtered to the budget
 3. **Choose** (LLM): keep the offers that really are the product, and say how they differ
 
-The follow-up buttons skip step 1. A short opening question is searched while step 1 still runs, and the result is used when the guess was right. Every search is asked in two wordings and merged with offers checked in the last six hours, because Google shows different ones each time.
+The follow-up buttons skip step 1. A short opening question is searched while step 1 still runs, and the result is used when the guess was right. A search is asked in three wordings (two for the follow-up buttons) and merged with offers checked in the last six hours, because Google shows different ones each time.
 
 Offers are saved with each answer, so a reload shows exactly what was shown, and a repeated opening question is answered from the last six hours.
 
